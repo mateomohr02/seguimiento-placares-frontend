@@ -159,6 +159,14 @@ Detalle en `diseño.md` §15 (vale para este repo y el otro).
 - **Base de datos**: toda migración nueva (aditiva, con `down.sql`) se prueba primero en `Neostone_test`; en `Neostone` (producción) solo se aplica cuando el usuario lo pide expresamente, con respaldo previo (`pg_dump`) y verificación de solo lectura después. Nunca se siembran datos de prueba en producción.
 - `feature/seguimiento-termolaminado` (versión 1, ya en `main`) se conserva como historial.
 
+## En el servidor de producción (SRVTEOWIN)
+
+Detalle en `diseño.md` §20 e instructivo en `infra/deploy/LEEME.txt`.
+
+- Desde las tablets, celulares y PC de la red se entra por **`https://192.168.3.143`** (la IP fija de SRVTEOWIN; las tablets Android no resuelven el nombre `srvteowin`). La primera vez el navegador avisa del certificado local: se acepta, o se instala `C:\Neostone\certificado-para-tablets.crt`.
+- La app arranca sola al prender el servidor. Las versiones nuevas se publican a mano con `deploy.bat`, que trae `main` de GitHub: lo que no está en `main` no llega al servidor.
+- Este frontend corre como el servicio `neostone-frontend` con `next start -H 127.0.0.1 -p 3000` y `API_URL=http://127.0.0.1:4000/api`; solo Caddy (443) atiende a la red.
+
 ---
 
 ## Cámara y HTTPS — por qué hace falta Caddy
