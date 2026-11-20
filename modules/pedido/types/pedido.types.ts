@@ -10,6 +10,8 @@ export interface Pedido {
   estado: PedidoEstado;
   lineas: Linea[];
   modulosCount: number;
+  /** Total de piezas de termolaminado del pedido; null en órdenes viejas (no mostrar nada). */
+  termo_total?: number | null;
 }
 
 export interface PedidoConOrden extends Pedido {

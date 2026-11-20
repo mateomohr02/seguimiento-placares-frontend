@@ -41,6 +41,11 @@ export default async function PedidoDetallePage({
           </h1>
           <EstadoBadge estado={pedido.estado} />
           <LineasBadges lineas={pedido.lineas} />
+          {pedido.termo_total != null && (
+            <span className="text-sm text-muted-foreground">
+              Termolaminado: <strong className="text-foreground">{pedido.termo_total}</strong>
+            </span>
+          )}
         </div>
       </div>
 

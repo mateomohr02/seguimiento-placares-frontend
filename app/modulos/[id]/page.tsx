@@ -9,6 +9,8 @@ import { EstadoBadge } from "@/components/estado-badge";
 import { LineaBadge } from "@/components/linea-badge";
 import { PartidaEncabezado } from "@/modules/modulo/components/partida-encabezado";
 
+const TERMO_ORIGEN = { DESPIECE: "según despiece", PARTIDA: "según partida", MANUAL: "cargado a mano" } as const;
+
 export default async function ModuloDetallePage({
   params,
   searchParams,
@@ -42,6 +44,21 @@ export default async function ModuloDetallePage({
           <EstadoBadge estado={modulo.estado} />
           {modulo.linea && <LineaBadge linea={modulo.linea} />}
         </div>
+        {modulo.termo_cantidad != null && (
+          <p className="mt-2 text-sm text-muted-foreground">
+            Termolaminado: <strong className="text-foreground">{modulo.termo_cantidad}</strong>
+            {modulo.termo_origen && <> ({TERMO_ORIGEN[modulo.termo_origen]})</>}
+            {modulo.termo_origen && modulo.termo_origen !== "DESPIECE" && modulo.termo_despiece != null && (
+              <> — el despiece decía {modulo.termo_despiece} y la partida {modulo.termo_partida ?? "—"}</>
+            )}
+            {modulo.termo_resuelto_por && modulo.termo_resuelto_en && (
+              <>
+                {" "}
+                · resuelto por {modulo.termo_resuelto_por} el {new Date(modulo.termo_resuelto_en).toLocaleDateString("es-AR")}
+              </>
+            )}
+          </p>
+        )}
       </div>
 
       <PartidaEncabezado partida={modulo.partida ?? null} />

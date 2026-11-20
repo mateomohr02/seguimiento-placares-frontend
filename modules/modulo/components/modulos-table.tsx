@@ -60,6 +60,7 @@ function FilaModulo({ modulo, onPartida }: { modulo: Modulo; onPartida: (m: Modu
       </TableCell>
       <TableCell>{modulo.linea && <LineaBadge linea={modulo.linea} />}</TableCell>
       <TableCell>{modulo.despieceTiposCount}</TableCell>
+      <TableCell>{modulo.termo_cantidad ?? "—"}</TableCell>
       <TableCell>
         <EstadoBadge estado={modulo.estado} />
       </TableCell>
@@ -93,6 +94,7 @@ export function ModulosTable({ modulos }: { modulos: Modulo[] }) {
             <TableHead>Descripción</TableHead>
             <TableHead>Línea</TableHead>
             <TableHead>Piezas</TableHead>
+            <TableHead>Termolaminado</TableHead>
             <TableHead>Estado</TableHead>
           </TableRow>
         </TableHeader>
