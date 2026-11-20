@@ -7,13 +7,14 @@ import { Badge } from "@/components/ui/badge";
 import { VolverLink } from "@/components/volver-link";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ETIQUETA_ESTACION, etiquetaMesa, fechaCorta, rutaPlanilla } from "@/modules/planilla/lib/estaciones";
+import { EtiquetaTipo } from "@/modules/planilla/components/etiqueta-tipo";
 import { FotosSoloLectura } from "@/modules/planilla/components/fotos-fila";
 import type { DatosVersion, FilaPlanilla, FilaVersion, FotoFila, Planilla } from "@/modules/planilla/types/planilla.types";
 
 const fechaHora = new Intl.DateTimeFormat("es-AR", { dateStyle: "short", timeStyle: "short" });
 const v = (x: string | number | null) => (x === null || x === "" ? "—" : x);
 
-type FilaTabla = Pick<FilaPlanilla, "id" | "hora_inicio" | "hora_fin" | "pedido_codigo" | "cantidad_piezas" | "observaciones">;
+type FilaTabla = Partial<Pick<FilaPlanilla, "tipo">> & Pick<FilaPlanilla, "id" | "hora_inicio" | "hora_fin" | "pedido_codigo" | "cantidad_piezas" | "observaciones">;
 
 /** Una tanda de mesas de PVC lista para mostrar (de la planilla actual o de una versión previa, que puede tener el formato viejo). */
 interface Tanda {
@@ -87,7 +88,9 @@ function TandasPvc({ filas, quitadas }: { filas: (FilaPlanilla | FilaVersion)[];
         return (
           <li key={t.id} className="flex flex-col gap-3 rounded-lg border p-4">
             <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-              <h3 className="font-semibold">Tanda {i + 1}</h3>
+              <h3 className="flex items-center gap-2 font-semibold">
+                Tanda {i + 1} <EtiquetaTipo tipo={f.tipo} />
+              </h3>
               <span className="text-sm">Mesa {t.mesas}</span>
               <span className="text-sm">Color {v(t.colores)}</span>
               <span className="text-sm">
@@ -102,7 +105,8 @@ function TandasPvc({ filas, quitadas }: { filas: (FilaPlanilla | FilaVersion)[];
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>N° pedido</TableHead>
+                    <TableHead>Tipo</TableHead>
+            <TableHead>N° pedido</TableHead>
                     <TableHead className="text-right">Piezas</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -167,6 +171,9 @@ function TablaFilas({ filas }: { filas: FilaTabla[] }) {
           {filas.map((f, i) => (
             <TableRow key={f.id}>
               <TableCell>{i + 1}</TableCell>
+              <TableCell>
+                <EtiquetaTipo tipo={f.tipo} />
+              </TableCell>
               <TableCell className="font-medium">{v(f.pedido_codigo)}</TableCell>
               <TableCell>{v(f.hora_inicio)}</TableCell>
               <TableCell>{v(f.hora_fin)}</TableCell>
