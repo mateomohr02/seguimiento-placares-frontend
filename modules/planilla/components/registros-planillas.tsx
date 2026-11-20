@@ -92,7 +92,7 @@ const COLUMNAS: Record<Estacion, Col[]> = {
     { key: "mesa", label: "Mesa", value: (r) => etiquetaMesa(r.mesa_tamano, r.mesa_cantidad), filtrable: true, className: "whitespace-nowrap" },
     COL_PEDIDO,
     { ...COL_PIEZAS, label: "Piezas del pedido" },
-    { key: "piezas_tanda", label: "Piezas de la tanda", value: (r) => v(r.piezas_tanda), filtrable: true, align: "right" },
+    { key: "piezas_tanda", label: "Piezas del registro", value: (r) => v(r.piezas_tanda), filtrable: true, align: "right" },
     { key: "colores", label: "Color", value: (r) => v(r.colores), filtrable: true },
     COL_INICIO,
     COL_FIN,
@@ -169,7 +169,7 @@ function TablaEstacion({
   const nFilas = pvc ? tandasDe(filas).size : filas.length;
   const nTotal = pvc ? tandasDe(registros).size : registros.length;
   const filtrado = filas.length !== registros.length;
-  const unidad = pvc ? "tanda" : "registro";
+  const unidad = "registro";
 
   return (
     <section id={slugEstacion(estacion)} className="flex flex-col gap-2">

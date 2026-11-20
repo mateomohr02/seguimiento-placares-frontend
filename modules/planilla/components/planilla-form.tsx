@@ -860,7 +860,7 @@ export function PlanillaForm({
 
                   {mostrarPedidos && (
                     <div className="flex flex-col gap-2 rounded-md border bg-muted/20 p-3">
-                      <span className="text-sm font-medium">Pedidos de la tanda (piezas de cada pedido en esta tanda)</span>
+                      <span className="text-sm font-medium">Pedidos del registro (piezas de cada pedido en este registro)</span>
                       <ul className="flex flex-col gap-2">
                         {f.pedidos.map((p, j) => (
                           <li key={p.key} className="flex flex-col gap-1">
@@ -872,7 +872,7 @@ export function PlanillaForm({
                                 variant="outline"
                                 className="size-11 p-0"
                                 onClick={() => quitarPedido(f.key, p.key)}
-                                aria-label={`Quitar pedido ${j + 1} de la tanda ${i + 1}`}
+                                aria-label={`Quitar pedido ${j + 1} del registro ${i + 1}`}
                                 title="Quitar pedido"
                               >
                                 <XIcon />
@@ -886,7 +886,7 @@ export function PlanillaForm({
                           <PlusIcon /> Agregar pedido
                         </Button>
                         <span className="text-sm text-muted-foreground">
-                          Total de la tanda: <strong className="text-foreground">{piezasTanda(f)}</strong> pieza{piezasTanda(f) === 1 ? "" : "s"}
+                          Total del registro: <strong className="text-foreground">{piezasTanda(f)}</strong> pieza{piezasTanda(f) === 1 ? "" : "s"}
                         </span>
                       </div>
                     </div>
@@ -971,12 +971,12 @@ export function PlanillaForm({
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Button type="button" variant="outline" className="h-11 px-4" onClick={() => editar((prev) => [...prev, vacia()])}>
-          <PlusIcon /> {esPvc ? "Agregar tanda de mesas" : "Agregar ítem"}
+          <PlusIcon /> {esPvc ? "Agregar registro" : "Agregar ítem"}
         </Button>
         <span className="text-sm text-muted-foreground">
           {esPvc ? (
             <>
-              {filas.length} tanda{filas.length === 1 ? "" : "s"} · {mesasChicas + mesasGrandes} mesa{mesasChicas + mesasGrandes === 1 ? "" : "s"} · {total} pieza{total === 1 ? "" : "s"}
+              {filas.length} registro{filas.length === 1 ? "" : "s"} · {mesasChicas + mesasGrandes} mesa{mesasChicas + mesasGrandes === 1 ? "" : "s"} · {total} pieza{total === 1 ? "" : "s"}
             </>
           ) : (
             <>

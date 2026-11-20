@@ -80,7 +80,7 @@ function TotalesPvc({ filas }: { filas: (FilaPlanilla | FilaVersion)[] }) {
 }
 
 function TandasPvc({ filas, quitadas }: { filas: (FilaPlanilla | FilaVersion)[]; quitadas?: Set<string> }) {
-  if (filas.length === 0) return <p className="text-sm text-muted-foreground">Sin tandas.</p>;
+  if (filas.length === 0) return <p className="text-sm text-muted-foreground">Sin registros.</p>;
   return (
     <ol className="flex flex-col gap-3">
       {filas.map((f, i) => {
@@ -89,7 +89,7 @@ function TandasPvc({ filas, quitadas }: { filas: (FilaPlanilla | FilaVersion)[];
           <li key={t.id} className="flex flex-col gap-3 rounded-lg border p-4">
             <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
               <h3 className="flex items-center gap-2 font-semibold">
-                Tanda {i + 1} <EtiquetaTipo tipo={f.tipo} />
+                Registro {i + 1} <EtiquetaTipo tipo={f.tipo} />
               </h3>
               <span className="text-sm">Mesa {t.mesas}</span>
               <span className="text-sm">Color {v(t.colores)}</span>
