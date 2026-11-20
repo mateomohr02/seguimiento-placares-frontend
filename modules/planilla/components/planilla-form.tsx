@@ -269,7 +269,7 @@ export function PlanillaForm({
             const message = (body?.message ?? "No se pudo guardar la planilla.").replace(/Fila (\d+)/g, (_m, n: string) => {
               const k = enviadas[Number(n) - 1]?.key;
               const pos = todas.findIndex((f) => f.key === k);
-              return pos >= 0 ? `${estacion === "PVC" ? "Tanda" : "Ítem"} ${pos + 1}` : `Fila ${n}`;
+              return pos >= 0 ? `${estacion === "PVC" ? "Registro" : "Ítem"} ${pos + 1}` : `Fila ${n}`;
             });
             const porFila: Record<string, string> = {};
             const m = /Fila (\d+)/.exec(body?.message ?? "");
@@ -774,7 +774,7 @@ export function PlanillaForm({
             <li key={f.key} className="flex flex-col gap-3 rounded-lg border bg-background p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="flex flex-wrap items-center gap-2 text-sm font-semibold">
-                  {esPvc ? "Tanda de mesas" : "Ítem"} {i + 1}
+                  {esPvc ? "Registro" : "Ítem"} {i + 1}
                   <EtiquetaTipo tipo={t} />
                   {esPvc && t && t !== "CANTOS" && (
                     <span className="font-normal text-muted-foreground">
@@ -788,7 +788,7 @@ export function PlanillaForm({
                       Cambiar tipo
                     </Button>
                   )}
-                  <Button type="button" variant="ghost" size="sm" className="h-11 lg:h-9" onClick={() => quitar(f)} aria-label={`Quitar ${esPvc ? "tanda" : "ítem"} ${i + 1}`}>
+                  <Button type="button" variant="ghost" size="sm" className="h-11 lg:h-9" onClick={() => quitar(f)} aria-label={`Quitar ${esPvc ? "registro" : "ítem"} ${i + 1}`}>
                     <Trash2Icon /> Quitar
                   </Button>
                 </div>
