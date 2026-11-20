@@ -23,6 +23,16 @@ export interface Partida {
   total?: number | null;
 }
 
+/** Cómo quedó fijo el termolaminado de un módulo: COINCIDE (despiece y partida decían lo mismo) o lo resolvió la técnica. */
+export type TermoOrigen = "COINCIDE" | "DESPIECE" | "PARTIDA" | "MANUAL";
+
+export const TERMO_ORIGEN_LABEL: Record<TermoOrigen, string> = {
+  COINCIDE: "despiece y partida coinciden",
+  DESPIECE: "según despiece",
+  PARTIDA: "según partida",
+  MANUAL: "cargado a mano",
+};
+
 export interface Modulo {
   id: string;
   idEscena: number;
@@ -35,7 +45,7 @@ export interface Modulo {
    * `termo_despiece` / `termo_partida` son lo que decían TeoWin y la partida; `termo_cantidad` lo que quedó fijo.
    */
   termo_cantidad?: number | null;
-  termo_origen?: "DESPIECE" | "PARTIDA" | "MANUAL" | null;
+  termo_origen?: TermoOrigen | null;
   termo_despiece?: number | null;
   termo_partida?: number | null;
   termo_resuelto_por?: string | null;
