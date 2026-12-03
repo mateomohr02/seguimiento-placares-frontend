@@ -7,9 +7,11 @@ import { CheckCircle2Icon, CheckIcon, ClockIcon, LockIcon, PlusIcon, Trash2Icon,
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { LoadingDots } from "@/components/loading-dots";
 import { ETIQUETA_ESTACION, fechaCorta, rutaPlanilla } from "../lib/estaciones";
+import { actualizarFilaLocal, borrarFotoLocal, listarFotosLocales, type FotoLocal } from "../lib/fotos-locales";
 import { AYUDA_TIPO, codigoDeReclamo, digitosDeReclamo, ETIQUETA_TIPO, esReclamoValido, TIPOS_NUEVOS } from "../lib/tipos-registro";
 import type { Estacion, EstadoPlanilla, FotoFila, MesaTamano, OperarioDisponible, OperarioPlanilla, PedidoTermolaminado, Planilla, TipoRegistro } from "../types/planilla.types";
 import { EtiquetaTipo } from "./etiqueta-tipo";
@@ -57,6 +59,17 @@ type CampoTexto = Exclude<keyof FilaForm, "key" | "id" | "fotos" | "pendientes" 
 type Tope = Pick<PedidoTermolaminado, "total" | "cargado" | "restante">;
 
 const AUTOSAVE_MS = 1200;
+// Identifica esta pestaña: las claves `fNN` de los ítems sin guardar se repiten entre sesiones.
+const SESION = Math.random().toString(36).slice(2, 8);
+const MSG_DESACTUALIZADA = "Esta planilla cambió en otra pestaña o equipo. Recargá para ver lo último.";
+
+/** Aviso central (diálogo) por un guardado que no se pudo hacer. */
+interface Aviso {
+  titulo: string;
+  mensaje: string;
+  recargar?: boolean;
+}
+type Huerfana = FotoLocal & { url: string };
 let contadorKey = 0;
 const nuevaKey = () => `f${++contadorKey}`;
 const MAX_PEDIDOS = 30;
@@ -203,6 +216,14 @@ export function PlanillaForm({
   const [sucio, setSucio] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<Aviso | null>(null);
+  // Otra pestaña/equipo cambió la planilla: se frena el autoguardado hasta recargar.
+  const [desactualizada, setDesactualizada] = useState(false);
+  // Fotos guardadas en el equipo de un registro que nunca llegó a guardarse.
+  const [huerfanas, setHuerfanas] = useState<Huerfana[]>([]);
+  const [destinoHuerfanas, setDestinoHuerfanas] = useState("");
+  // Cada cambio dispara un intento de subir las fotos pendientes.
+  const [disparo, setDisparo] = useState(0);
   const [sugerencias, setSugerencias] = useState<Sugerencia[]>([]);
   // Tope de cada pedido elegido (Pedido): null = no existe o sin piezas a termolaminar; sin entrada = todavía se está trayendo.
   const [topes, setTopes] = useState<Record<string, Tope | null>>({});
@@ -213,6 +234,13 @@ export function PlanillaForm({
   // Referencia (obra/cliente) de los pedidos elegidos, solo para mostrarla.
   const [referencias, setReferencias] = useState<Record<string, string>>({});
   const planillaIdRef = useRef<string | null>(inicial.id || null);
+  // Versión de la planilla que tiene esta pestaña; el servidor rechaza el guardado si cambió en otra.
+  const versionRef = useRef<string | null>(inicial.id ? inicial.actualizado_en : null);
+  const desactualizadaRef = useRef(false);
+  const recargandoRef = useRef(false);
+  const subiendoRef = useRef(0);
+  const recuperadoRef = useRef(false);
+  const planillaClave = `${estacionTrabajoId}|${estacion}|${fecha}`;
   const pidiendoRef = useRef(new Set<string>());
 
   const filasRef = useRef(filas);
@@ -221,7 +249,8 @@ export function PlanillaForm({
   const cambiosRef = useRef(0);
   const cola = useRef<Promise<unknown>>(Promise.resolve());
   const subidasRef = useRef(new Set<string>());
-  const hayPendientes = filas.some((f) => f.pendientes.length > 0);
+  const nPendientes = filas.reduce((s, f) => s + f.pendientes.length, 0);
+  const hayPendientes = nPendientes > 0;
   const sugerirTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const esPvc = estacion === "PVC";
 
@@ -231,28 +260,42 @@ export function PlanillaForm({
     estadoRef.current = estado;
   });
 
-  // Sube las fotos que esperaban a que su ítem existiera. Las que fallan quedan pendientes y se reintentan al próximo guardado.
+  // Sube las fotos que esperaban a que su ítem existiera. Una que falla no corta las demás: queda pendiente (y en el equipo).
+  // Devuelve cuántas quedaron sin subir.
   const subirPendientes = useCallback(async (idPorKey: Map<string, string | undefined>) => {
     const lista = filasRef.current.flatMap((f) => f.pendientes.map((p) => ({ key: f.key, filaId: f.id ?? idPorKey.get(f.key), p })));
+    let subidas = 0;
+    let falladas = 0;
+    let ultimoError = "";
     for (const { key, filaId, p } of lista) {
       if (!filaId || subidasRef.current.has(p.id)) continue;
       subidasRef.current.add(p.id);
       const r = await subirFoto(filaId, p.blob);
       if ("error" in r) {
         subidasRef.current.delete(p.id);
-        toast.error(`${r.error} La foto sigue en el equipo y se reintenta al guardar.`);
-        return;
+        falladas++;
+        ultimoError = r.error;
+        continue;
       }
+      subidas++;
+      void borrarFotoLocal(p.id);
       URL.revokeObjectURL(p.url);
       setFilas((prev) => prev.map((f) => (f.key === key ? { ...f, pendientes: f.pendientes.filter((x) => x.id !== p.id), fotos: [...f.fotos, r.foto] } : f)));
     }
+    if (falladas > 0) toast.error(`${ultimoError} ${falladas === 1 ? "1 foto sigue" : `${falladas} fotos siguen`} en el equipo; se reintenta al guardar o con «Reintentar».`);
+    return lista.length - subidas;
   }, []);
 
   // Guarda el estado actual del formulario. Los guardados van de a uno (en cola) para que
   // una fila nueva reciba su id antes de que se mande otra vez y no se duplique.
   const guardar = useCallback(
-    (destino: EstadoPlanilla): Promise<{ ok: true } | { ok: false; message: string }> => {
+    // `manual` = lo pidió la persona (botón, cambio de fecha): los errores van al aviso central; los del autoguardado, en línea.
+    (destino: EstadoPlanilla, manual = false): Promise<{ ok: true; faltan: number } | { ok: false; message: string }> => {
       const tarea = cola.current.then(async () => {
+        if (desactualizadaRef.current) {
+          setAviso({ titulo: "La planilla cambió", mensaje: MSG_DESACTUALIZADA, recargar: true });
+          return { ok: false as const, message: MSG_DESACTUALIZADA };
+        }
         const vistos = cambiosRef.current;
         const enviadas = filasRef.current.filter((f) => f.tipo);
         setGuardando(true);
@@ -260,10 +303,17 @@ export function PlanillaForm({
           const res = await fetch(`/planillas-api/dia/${encodeURIComponent(estacionTrabajoId)}/${estacion}/${fecha}`, {
             method: "PUT",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(hacerBody(destino, idsDe(operariosRef.current), enviadas, estacion === "PVC")),
+            body: JSON.stringify({ ...hacerBody(destino, idsDe(operariosRef.current), enviadas, estacion === "PVC"), version: versionRef.current }),
           });
           const body = (await res.json().catch(() => null)) as { data?: Planilla | ExcesoServidor[]; message?: string } | null;
           if (!res.ok || !body?.data || Array.isArray(body.data)) {
+            if (res.status === 409 && (body?.data as { motivo?: string } | undefined)?.motivo === "PLANILLA_DESACTUALIZADA") {
+              desactualizadaRef.current = true;
+              setDesactualizada(true);
+              setError(null);
+              setAviso({ titulo: "La planilla cambió", mensaje: body?.message ?? MSG_DESACTUALIZADA, recargar: true });
+              return { ok: false as const, message: body?.message ?? MSG_DESACTUALIZADA };
+            }
             const todas = filasRef.current;
             // «Fila 2: …» del servidor cuenta solo los registros con tipo: se muestra con la numeración de la pantalla.
             const message = (body?.message ?? "No se pudo guardar la planilla.").replace(/Fila (\d+)/g, (_m, n: string) => {
@@ -289,13 +339,22 @@ export function PlanillaForm({
               porFila[enviadas[Number(m[1]) - 1].key] = detalle.charAt(0).toUpperCase() + detalle.slice(1);
             }
             setErroresFila(porFila);
-            setError(message);
+            if (manual) {
+              setError(null);
+              setAviso({ titulo: "No se pudo guardar la planilla", mensaje: message });
+            } else setError(message);
             return { ok: false as const, message };
           }
           const p = body.data;
           // La respuesta trae las filas en el mismo orden que se enviaron: se les asigna su id.
           const idPorKey = new Map(enviadas.map((f, i) => [f.key, p.filas[i]?.id]));
           setFilas((prev) => prev.map((f) => (f.id ? f : { ...f, id: idPorKey.get(f.key) })));
+          versionRef.current = p.actualizado_en;
+          // Las fotos guardadas en el equipo de un ítem nuevo pasan a quedar asociadas a su id.
+          for (const f of filasRef.current) {
+            const nuevoId = f.id ? undefined : idPorKey.get(f.key);
+            if (nuevoId) f.pendientes.forEach((x) => void actualizarFilaLocal(x.id, nuevoId));
+          }
           setEstado(p.estado);
           // El servidor recalcula el bloqueo (quien ya figura en una planilla empezada queda bloqueado) y la lista de personas.
           if (cambiosRef.current === vistos) setOperarios(p.operarios);
@@ -309,11 +368,12 @@ export function PlanillaForm({
           setErroresFila({});
           setError(null);
           if (cambiosRef.current === vistos) setSucio(false);
-          await subirPendientes(new Map(enviadas.map((f, i) => [f.key, p.filas[i]?.id])));
-          return { ok: true as const };
+          const faltan = await subirPendientes(new Map(enviadas.map((f, i) => [f.key, p.filas[i]?.id])));
+          return { ok: true as const, faltan };
         } catch {
           const message = "No se pudo comunicar con el servidor. Los cambios siguen en pantalla.";
-          setError(message);
+          if (manual) setAviso({ titulo: "No se pudo guardar la planilla", mensaje: message });
+          else setError(message);
           return { ok: false as const, message };
         } finally {
           setGuardando(false);
@@ -350,18 +410,56 @@ export function PlanillaForm({
 
   // Guardado automático del borrador.
   useEffect(() => {
-    if (!sucio || estado !== "BORRADOR") return;
+    if (!sucio || estado !== "BORRADOR" || desactualizada) return;
     const t = setTimeout(() => void guardar("BORRADOR"), AUTOSAVE_MS);
     return () => clearTimeout(t);
-  }, [sucio, estado, filas, operarios, guardar]);
+  }, [sucio, estado, filas, operarios, guardar, desactualizada]);
 
-  // Avisa antes de cerrar la pestaña con cambios sin guardar.
+  // Al abrir: las fotos que quedaron en el equipo de una sesión anterior. Las de un ítem que existe se suben solas;
+  // las de un registro que nunca se guardó se ofrecen para asignar o descartar.
   useEffect(() => {
-    if (!sucio && !hayPendientes) return;
-    const aviso = (e: BeforeUnloadEvent) => e.preventDefault();
+    if (recuperadoRef.current) return;
+    recuperadoRef.current = true;
+    void listarFotosLocales(planillaClave).then((lista) => {
+      if (lista.length === 0) return;
+      const ids = new Set(filasRef.current.flatMap((f) => (f.id ? [f.id] : [])));
+      const propias = lista.filter((l) => ids.has(l.fila));
+      setHuerfanas(lista.filter((l) => !ids.has(l.fila)).map((l) => ({ ...l, url: URL.createObjectURL(l.blob) })));
+      if (propias.length === 0) return;
+      setFilas((prev) =>
+        prev.map((f) => {
+          const mias = propias.filter((l) => l.fila === f.id && !f.pendientes.some((p) => p.id === l.id));
+          return mias.length > 0 ? { ...f, pendientes: [...f.pendientes, ...mias.map((l) => ({ id: l.id, blob: l.blob, url: URL.createObjectURL(l.blob) }))] } : f;
+        }),
+      );
+      setDisparo((d) => d + 1);
+    });
+  }, [planillaClave]);
+
+  useEffect(() => {
+    if (disparo === 0) return;
+    cola.current = cola.current.then(() => subirPendientes(new Map()));
+  }, [disparo, subirPendientes]);
+
+  // Avisa antes de cerrar la pestaña con cambios o fotos sin subir (salvo al recargar desde el aviso de planilla cambiada).
+  useEffect(() => {
+    const aviso = (e: BeforeUnloadEvent) => {
+      if (!recargandoRef.current && (sucio || hayPendientes || guardando || subiendoRef.current > 0)) e.preventDefault();
+    };
     window.addEventListener("beforeunload", aviso);
     return () => window.removeEventListener("beforeunload", aviso);
-  }, [sucio, hayPendientes]);
+  }, [sucio, hayPendientes, guardando]);
+
+  /** Pregunta antes de salir de la planilla si hay fotos sin subir o subiéndose. */
+  function confirmarSalida() {
+    const hay = subiendoRef.current > 0 || filasRef.current.some((f) => f.pendientes.length > 0);
+    return !hay || window.confirm("Hay fotos que todavía no se subieron. Quedan guardadas en este equipo y se suben cuando vuelvas a abrir esta planilla. ¿Salir igual?");
+  }
+
+  function recargar() {
+    recargandoRef.current = true;
+    window.location.reload();
+  }
 
   const editar = useCallback((fn: (prev: FilaForm[]) => FilaForm[]) => {
     cambiosRef.current++;
@@ -429,24 +527,29 @@ export function PlanillaForm({
   function quitar(f: FilaForm) {
     const nFotos = f.fotos.length + f.pendientes.length;
     if (nFotos > 0 && !window.confirm(`Este ${esPvc ? "grupo de mesas" : "ítem"} tiene ${nFotos} foto(s). Si lo quitás dejan de verse en la planilla (en las que ya se subieron, queda copia en el historial). ¿Quitarlo?`)) return;
-    f.pendientes.forEach((p) => URL.revokeObjectURL(p.url));
+    f.pendientes.forEach((p) => {
+      URL.revokeObjectURL(p.url);
+      void borrarFotoLocal(p.id);
+    });
     editar((prev) => (prev.length > 1 ? prev.filter((x) => x.key !== f.key) : [vacia()]));
   }
 
   async function cerrar() {
     setError(null);
+    const noSeGuardo = (mensaje: string) => setAviso({ titulo: "No se pudo guardar la planilla", mensaje });
     if (operariosRef.current.length === 0) {
-      setError("Tildá al menos un operario para guardar la planilla.");
+      noSeGuardo("Tildá al menos un operario para guardar la planilla.");
       return;
     }
     const sinTipo = filasRef.current.findIndex((f) => !f.tipo);
     if (sinTipo >= 0) {
-      setError(`Elegí el tipo de registro del ${esPvc ? "grupo de mesas" : "ítem"} ${sinTipo + 1} (o quitalo) para guardar la planilla.`);
+      noSeGuardo(`Elegí el tipo de registro del ${esPvc ? "grupo de mesas" : "ítem"} ${sinTipo + 1} (o quitalo) para guardar la planilla.`);
       return;
     }
-    const r = await guardar("GUARDADA");
+    const r = await guardar("GUARDADA", true);
     if (r.ok) {
-      toast.success(estadoRef.current === "GUARDADA" && versiones > 0 ? "Cambios guardados." : "Planilla guardada.");
+      if (r.faltan > 0) toast.warning(`La planilla se guardó, pero faltan subir ${r.faltan === 1 ? "1 foto" : `${r.faltan} fotos`}. Siguen en este equipo; tocá «Reintentar».`, { duration: 10000 });
+      else toast.success(estadoRef.current === "GUARDADA" && versiones > 0 ? "Cambios guardados." : "Planilla guardada.");
       router.refresh();
     }
   }
@@ -455,13 +558,34 @@ export function PlanillaForm({
     if (!nueva || nueva === fecha) return;
     if (sucio) {
       if (estado === "BORRADOR") {
-        const r = await guardar("BORRADOR");
+        const r = await guardar("BORRADOR", true);
         if (!r.ok) return;
       } else if (!window.confirm("Hay cambios sin guardar en esta planilla. ¿Descartarlos y cambiar de fecha?")) {
         return;
       }
     }
+    if (!confirmarSalida()) return;
     router.push(rutaPlanilla(estacion, estacionTrabajoId, nueva));
+  }
+
+  function asignarHuerfanas(key: string) {
+    const f = filasRef.current.find((x) => x.key === key);
+    if (!f) return;
+    const clave = f.id ?? `${SESION}:${f.key}`;
+    const items = huerfanas.map((h) => ({ id: h.id, blob: h.blob, url: h.url }));
+    huerfanas.forEach((h) => void actualizarFilaLocal(h.id, clave));
+    editar((prev) => prev.map((x) => (x.key === key ? { ...x, pendientes: [...x.pendientes, ...items] } : x)));
+    setHuerfanas([]);
+    if (f.id) setDisparo((d) => d + 1);
+  }
+
+  function descartarHuerfanas() {
+    if (!window.confirm(`¿Descartar ${huerfanas.length === 1 ? "esta foto" : `estas ${huerfanas.length} fotos`}? Se borran de este equipo y no se pueden recuperar.`)) return;
+    huerfanas.forEach((h) => {
+      URL.revokeObjectURL(h.url);
+      void borrarFotoLocal(h.id);
+    });
+    setHuerfanas([]);
   }
 
   // Las fotos de un ítem nuevo esperan en el equipo y se suben solas cuando el ítem se guarda (borrador automático o botón).
@@ -472,6 +596,7 @@ export function PlanillaForm({
   function quitarPendiente(key: string, id: string) {
     const p = filasRef.current.find((f) => f.key === key)?.pendientes.find((x) => x.id === id);
     if (p) URL.revokeObjectURL(p.url);
+    void borrarFotoLocal(id);
     editar((prev) => prev.map((f) => (f.key === key ? { ...f, pendientes: f.pendientes.filter((x) => x.id !== id) } : f)));
   }
 
@@ -723,7 +848,7 @@ export function PlanillaForm({
             <>
               {" "}
               (hay {versiones} corrección{versiones === 1 ? "" : "es"} previa{versiones === 1 ? "" : "s"};{" "}
-              <Link className="underline" href={`/planillas/detalle/${planillaId}`}>
+              <Link className="underline" href={`/planillas/detalle/${planillaId}`} onClick={(e) => !confirmarSalida() && e.preventDefault()}>
                 ver historial
               </Link>
               )
@@ -760,6 +885,50 @@ export function PlanillaForm({
             <dd className="text-2xl font-semibold tabular-nums">{total}</dd>
           </div>
         </dl>
+      )}
+
+      {nPendientes > 0 && (
+        <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-gold/50 bg-gold/10 p-3 text-sm">
+          <span>
+            <strong>{nPendientes === 1 ? "1 foto sin subir" : `${nPendientes} fotos sin subir`}.</strong> Quedan guardadas en este equipo hasta que se suban.
+          </span>
+          <Button type="button" variant="outline" className="h-11 px-4" disabled={guardando} onClick={() => setDisparo((d) => d + 1)}>
+            Reintentar
+          </Button>
+        </div>
+      )}
+
+      {huerfanas.length > 0 && (
+        <div role="group" aria-label="Fotos de un registro sin guardar" className="flex flex-col gap-2 rounded-lg border border-gold/50 bg-gold/10 p-3 text-sm">
+          <strong>
+            {huerfanas.length === 1 ? "1 foto de un registro que no llegó a guardarse" : `${huerfanas.length} fotos de un registro que no llegaron a guardarse`}
+          </strong>
+          <ul className="flex flex-wrap gap-2">
+            {huerfanas.map((h) => (
+              <li key={h.id}>
+                {/* eslint-disable-next-line @next/next/no-img-element -- miniatura local */}
+                <img src={h.url} alt="Foto recuperada" className="size-16 rounded-md border object-cover" />
+              </li>
+            ))}
+          </ul>
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={destinoHuerfanas}
+              onChange={(e) => setDestinoHuerfanas(e.target.value)}
+              aria-label="Registro al que asignar las fotos"
+              className="h-11 rounded-lg border border-input bg-background px-3"
+            >
+              <option value="">Elegí un registro…</option>
+              {filas.map((f, i) => (f.tipo ? <option key={f.key} value={f.key}>{`${esPvc ? "Registro" : "Ítem"} ${i + 1}`}</option> : null))}
+            </select>
+            <Button type="button" variant="outline" className="h-11 px-4" disabled={!destinoHuerfanas} onClick={() => asignarHuerfanas(destinoHuerfanas)}>
+              Asignar
+            </Button>
+            <Button type="button" variant="ghost" className="h-11 px-4" onClick={descartarHuerfanas}>
+              Descartar
+            </Button>
+          </div>
+        </div>
       )}
 
       <ol className="flex flex-col gap-3">
@@ -926,6 +1095,9 @@ export function PlanillaForm({
 
                   <FotosFila
                     filaId={f.id}
+                    planillaClave={planillaClave}
+                    filaClave={f.id ?? `${SESION}:${f.key}`}
+                    onSubiendo={(d) => void (subiendoRef.current += d)}
                     fotos={f.fotos}
                     pendientes={f.pendientes}
                     onCambio={(fotos) => setFotos(f.key, fotos)}
@@ -991,6 +1163,25 @@ export function PlanillaForm({
           {error}
         </p>
       )}
+
+      <Dialog open={aviso !== null} onOpenChange={(abierto) => !abierto && setAviso(null)}>
+        <DialogContent showCloseButton={false}>
+          <DialogHeader>
+            <DialogTitle>{aviso?.titulo}</DialogTitle>
+            <DialogDescription>{aviso?.mensaje}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            {aviso?.recargar && (
+              <Button type="button" onClick={recargar}>
+                Recargar
+              </Button>
+            )}
+            <Button type="button" variant={aviso?.recargar ? "outline" : "default"} onClick={() => setAviso(null)}>
+              Entendido
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {!guardada && (
         <span className="flex items-center gap-1 text-sm text-muted-foreground">

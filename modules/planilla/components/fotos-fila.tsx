@@ -5,6 +5,7 @@ import { CameraIcon, ClockIcon, ImageIcon, XIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { LoadingDots } from "@/components/loading-dots";
+import { borrarFotoLocal, guardarFotoLocal } from "../lib/fotos-locales";
 import type { FotoFila } from "../types/planilla.types";
 
 const LADO_MAX = 1600;
@@ -28,10 +29,12 @@ async function comprimir(file: File): Promise<Blob> {
     canvas.getContext("2d")!.drawImage(bmp, 0, 0, canvas.width, canvas.height);
     bmp.close();
     const blob = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, "image/jpeg", 0.82));
-    return blob ?? file;
+    if (blob) return blob;
   } catch {
-    return file;
+    // sigue abajo: se avisa y se usa la original
   }
+  toast.warning("No se pudo achicar la foto; se sube tal cual.");
+  return file;
 }
 
 /** Sube una foto (ya reducida) a un ítem que existe en el servidor. */
@@ -50,14 +53,18 @@ export async function subirFoto(filaId: string, blob: Blob): Promise<{ foto: Fot
   }
 }
 
-let contadorPendiente = 0;
+// Único entre sesiones: el id también es la clave de la foto guardada en el equipo.
+const nuevoIdPendiente = () => `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 
 // Fotos de la pieza antes de termolaminar (filas de PVC): sacar con la cámara o elegir de la galería. Si el ítem todavía
 // no existe en el servidor (ítem nuevo sin guardar), la foto queda como pendiente en el equipo y se sube sola al guardar.
 export function FotosFila({
   filaId,
+  planillaClave,
+  filaClave,
   fotos,
   pendientes,
+  onSubiendo,
   onCambio,
   onAgregarPendientes,
   onQuitarPendiente,
@@ -65,8 +72,13 @@ export function FotosFila({
 }: {
   /** Id del ítem en el servidor; sin id, las fotos quedan pendientes. */
   filaId?: string;
+  /** Claves con las que se guarda la foto en el equipo (planilla e ítem). */
+  planillaClave: string;
+  filaClave: string;
   fotos: FotoFila[];
   pendientes: FotoPendiente[];
+  /** +1 / -1 mientras hay una subida en curso (para avisar al salir). */
+  onSubiendo: (delta: 1 | -1) => void;
   onCambio: (fotos: FotoFila[]) => void;
   onAgregarPendientes: (items: FotoPendiente[]) => void;
   onQuitarPendiente: (id: string) => void;
@@ -81,25 +93,30 @@ export function FotosFila({
     const lista = Array.from(files ?? []);
     if (lista.length === 0) return;
     setSubiendo(true);
+    onSubiendo(1);
     try {
       let actuales = fotos;
       const nuevas: FotoPendiente[] = [];
       for (const file of lista) {
         const blob = await comprimir(file);
-        if (!filaId) {
-          nuevas.push({ id: `p${++contadorPendiente}`, blob, url: URL.createObjectURL(blob) });
-          continue;
+        const id = nuevoIdPendiente();
+        // Primero en el equipo: se borra recién cuando el servidor confirma la subida.
+        await guardarFotoLocal({ id, planilla: planillaClave, fila: filaClave, blob });
+        if (filaId) {
+          const r = await subirFoto(filaId, blob);
+          if (!("error" in r)) {
+            void borrarFotoLocal(id);
+            actuales = [...actuales, r.foto];
+            onCambio(actuales);
+            continue;
+          }
+          toast.error(`${r.error} La foto queda pendiente en este equipo.`);
         }
-        const r = await subirFoto(filaId, blob);
-        if ("error" in r) {
-          toast.error(r.error);
-          break;
-        }
-        actuales = [...actuales, r.foto];
-        onCambio(actuales);
+        nuevas.push({ id, blob, url: URL.createObjectURL(blob) });
       }
       if (nuevas.length > 0) onAgregarPendientes(nuevas);
     } finally {
+      onSubiendo(-1);
       setSubiendo(false);
       if (camara.current) camara.current.value = "";
       if (galeria.current) galeria.current.value = "";
@@ -180,7 +197,7 @@ export function FotosFila({
       )}
       {pendientes.length > 0 && (
         <p className="text-xs text-muted-foreground">
-          {pendientes.length === 1 ? "Hay 1 foto que se sube" : `Hay ${pendientes.length} fotos que se suben`} sola al guardar el ítem; mientras tanto quedan en este equipo.
+          {pendientes.length === 1 ? "Hay 1 foto que se sube" : `Hay ${pendientes.length} fotos que se suben`} sola al guardar el ítem; mientras tanto quedan guardadas en este equipo.
         </p>
       )}
       {ampliada && <Ampliada id={ampliada} onCerrar={() => setAmpliada(null)} />}
