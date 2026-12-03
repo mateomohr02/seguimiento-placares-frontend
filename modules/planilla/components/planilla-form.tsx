@@ -546,6 +546,11 @@ export function PlanillaForm({
       noSeGuardo(`Elegí el tipo de registro del ${esPvc ? "grupo de mesas" : "ítem"} ${sinTipo + 1} (o quitalo) para guardar la planilla.`);
       return;
     }
+    const sinFin = filasRef.current.findIndex((f) => f.tipo !== "ANTERIOR" && !f.hora_fin);
+    if (sinFin >= 0) {
+      noSeGuardo(`Falta la hora de fin del ${esPvc ? "grupo de mesas" : "ítem"} ${sinFin + 1} para guardar la planilla.`);
+      return;
+    }
     const r = await guardar("GUARDADA", true);
     if (r.ok) {
       if (r.faltan > 0) toast.warning(`La planilla se guardó, pero faltan subir ${r.faltan === 1 ? "1 foto" : `${r.faltan} fotos`}. Siguen en este equipo; tocá «Reintentar».`, { duration: 10000 });

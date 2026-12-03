@@ -154,14 +154,19 @@ export interface ResumenEstacion {
   minutos: number;
   primera: string | null;
   ultima: string | null;
+  /** Piezas cargadas como «Pedido» en esa planilla (borradores incluidos). */
+  cargado: number;
+  /** Total del pedido menos lo cargado; null si el pedido no tiene total. */
+  faltan: number | null;
 }
 
 export interface ResumenPedido {
   pedido: string;
+  /** null: el pedido no está cargado en la app o no tiene piezas a termolaminar. */
+  total: number | null;
   estaciones: Record<Estacion, ResumenEstacion>;
   completo: boolean;
   siguiente: Estacion | null;
-  diferencia: boolean;
 }
 
 export interface Indicadores {
@@ -179,10 +184,13 @@ export interface Indicadores {
     mesas_chicas?: number | null;
     mesas_grandes?: number | null;
     mesas_por_hora?: number | null;
+    porTipo: Record<TipoRegistro, { registros: number; piezas: number }>;
+    /** Registros que no entran en minutos ni en «por hora» por no tener hora de inicio y fin. */
+    registros_sin_hora: number;
   }[];
   mesasPorDia: { fecha: string; chicas: number; grandes: number }[];
   porDia: { fecha: string; piezas: Record<Estacion, number> }[];
-  pedidos: { total: number; completos: number; enProceso: number; conDiferencia: number; detalle: ResumenPedido[] };
+  pedidos: { total: number; completos: number; enProceso: number; sinTotal: number; detalle: ResumenPedido[] };
 }
 
 export interface RegistroTraza {
