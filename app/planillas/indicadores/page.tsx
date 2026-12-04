@@ -51,7 +51,7 @@ export default async function IndicadoresPage({ searchParams }: { searchParams: 
             <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-sm">
               <dt className="text-muted-foreground">Pedidos</dt>
               <dd className="text-right">{e.pedidos}</dd>
-              <dt className="text-muted-foreground">{e.estacion === "PVC" ? "Tandas de mesas" : "Registros"}</dt>
+              <dt className="text-muted-foreground">Registros</dt>
               <dd className="text-right">{e.registros}</dd>
               {e.estacion === "PVC" && (
                 <>

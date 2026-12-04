@@ -8,6 +8,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ETIQUETA_ESTACION, etiquetaMesa, fechaCorta, rutaPlanilla, slugEstacion } from "../lib/estaciones";
+import { ETIQUETA_TIPO } from "../lib/tipos-registro";
+import { EtiquetaTipo } from "./etiqueta-tipo";
 import type { Estacion, RegistroPlanilla } from "../types/planilla.types";
 
 // Registros de producción de Termolaminado: una tabla por planilla (Lijado, Encolado y PVC), cada una con sus columnas y
@@ -31,6 +33,13 @@ const v = (x: string | number | null) => (x === null || x === "" ? "—" : Strin
 
 const COL_FECHA: Col = { key: "fecha", label: "Fecha", value: (r) => fechaCorta(r.fecha), sortKey: (r) => r.fecha, filtrable: true, className: "whitespace-nowrap" };
 const COL_ESTACION: Col = { key: "estacion", label: "Estación", value: (r) => r.estacion_trabajo?.nombre ?? "—", filtrable: true, className: "whitespace-nowrap" };
+const COL_TIPO: Col = {
+  key: "tipo",
+  label: "Tipo",
+  value: (r) => (r.tipo ? ETIQUETA_TIPO[r.tipo] : "—"),
+  filtrable: true,
+  render: (r) => <EtiquetaTipo tipo={r.tipo} />,
+};
 const COL_PEDIDO: Col = {
   key: "pedido",
   label: "N° pedido",
@@ -74,15 +83,16 @@ const COL_ESTADO: Col = {
 };
 
 const COLUMNAS: Record<Estacion, Col[]> = {
-  LIJADO: [COL_FECHA, COL_ESTACION, COL_PEDIDO, COL_INICIO, COL_FIN, COL_PIEZAS, COL_OPERARIOS, COL_OBS, COL_ESTADO],
-  ENCOLADO: [COL_FECHA, COL_ESTACION, COL_PEDIDO, COL_INICIO, COL_FIN, COL_PIEZAS, COL_OPERARIOS, COL_OBS, COL_ESTADO],
+  LIJADO: [COL_FECHA, COL_ESTACION, COL_TIPO, COL_PEDIDO, COL_INICIO, COL_FIN, COL_PIEZAS, COL_OPERARIOS, COL_OBS, COL_ESTADO],
+  ENCOLADO: [COL_FECHA, COL_ESTACION, COL_TIPO, COL_PEDIDO, COL_INICIO, COL_FIN, COL_PIEZAS, COL_OPERARIOS, COL_OBS, COL_ESTADO],
   PVC: [
     COL_FECHA,
     COL_ESTACION,
+    COL_TIPO,
     { key: "mesa", label: "Mesa", value: (r) => etiquetaMesa(r.mesa_tamano, r.mesa_cantidad), filtrable: true, className: "whitespace-nowrap" },
     COL_PEDIDO,
     { ...COL_PIEZAS, label: "Piezas del pedido" },
-    { key: "piezas_tanda", label: "Piezas de la tanda", value: (r) => v(r.piezas_tanda), filtrable: true, align: "right" },
+    { key: "piezas_tanda", label: "Piezas del registro", value: (r) => v(r.piezas_tanda), filtrable: true, align: "right" },
     { key: "colores", label: "Color", value: (r) => v(r.colores), filtrable: true },
     COL_INICIO,
     COL_FIN,
@@ -159,7 +169,7 @@ function TablaEstacion({
   const nFilas = pvc ? tandasDe(filas).size : filas.length;
   const nTotal = pvc ? tandasDe(registros).size : registros.length;
   const filtrado = filas.length !== registros.length;
-  const unidad = pvc ? "tanda" : "registro";
+  const unidad = "registro";
 
   return (
     <section id={slugEstacion(estacion)} className="flex flex-col gap-2">
