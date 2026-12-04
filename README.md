@@ -306,6 +306,33 @@ Cada **usuario es una persona** (operario, técnica, gerencia o admin) con su **
 - **Roles**: técnica puede dar cualquier rol menos **admin**; **nadie crea usuarios admin desde la app** (el alta de un admin se hace por base), solo un admin edita admins (técnica ni siquiera los ve en el listado). Nadie puede cambiar su propio rol: el selector de tu propia fila está bloqueado.
 - **Dar de baja** (con confirmación) deja a la persona sin acceso a la app, pero **no la borra** (sus estaciones quedan asignadas): las planillas que completó conservan su nombre. Se ve con el filtro «Dados de baja» y **Reactivar** le devuelve el acceso con su rol y sus estaciones. Nadie puede darse de baja a sí mismo (su fila dice «Vos» y el botón está deshabilitado).
 
+### Tokens del MCP (`/usuarios` › pestaña «Tokens del MCP», solo admin)
+
+El **MCP** deja que Claude (Claude Code o Claude Desktop) consulte la app desde una PC de la fábrica. Para eso la PC necesita un **token**: una clave que actúa con el rol de una persona (admin, técnica o gerencia; fábrica no). Solo el **admin** los administra; en `/usuarios` aparece la pestaña **«Tokens del MCP»** (el resto de los roles no la ve). Todo es de solo lectura, salvo la carga de órdenes y archivos, que solo puede hacer el admin y desde Claude Code. Detalle en `diseño.md` §22 y en el [README del backend](../backend/README.md#mcp-rama-featuremcp).
+
+- **Lista**: por token se ve la persona y su rol, el nombre (por ejemplo «PC oficina técnica»), el comienzo del token (`nst_abcd…`; el resto no se puede ver), quién y cuándo lo creó, cuándo **vence**, el **último uso** (o «Nunca») y su **estado**: **Activo** (verde), **Vencido** (ámbar) o **Revocado** (rojo). Arriba van los activos, los que vencen antes primero. Si a un token activo le faltan **7 días o menos**, aparece un aviso en **ámbar** debajo de la fecha («Faltan N días», «Falta 1 día» o «Vence hoy»): conviene extenderlo o regenerarlo antes.
+- **Nuevo token**: elegí la persona (solo aparecen usuarios activos que pueden usar el MCP), un nombre que diga en qué PC va y los **días de duración** (60 por defecto; de 1 a 365). Los tokens **siempre vencen**.
+- **El secreto se muestra una sola vez**: al crear o regenerar se abre un diálogo con el **token** y el **comando listo** para conectar Claude Code (ya trae la dirección de la app y el token), cada uno con su botón **Copiar**. Dice «No se vuelve a mostrar»: copialo antes de cerrar; al cerrar, la app lo descarta. Si se pierde, hay que regenerar.
+- **Regenerar**: el token actual deja de funcionar y se crea uno nuevo para la misma persona y con el mismo nombre (se muestra una sola vez). Después hay que volver a conectar la PC con el comando nuevo.
+- **Extender**: elegí la nueva fecha de vencimiento (desde mañana hasta casi un año). No está disponible en un token revocado.
+- **Revocar**: el token deja de funcionar ya mismo y queda en la lista como revocado.
+- **Eliminar**: desaparece de la lista y, si estaba activo, deja de funcionar. No se puede deshacer.
+- Cada acción pide confirmación, como el resto de la app.
+
+**Cómo se conecta una PC** (pasos simples; el admin da el token y el comando):
+
+1. El admin crea el token en esta pestaña y te pasa el **comando** que muestra el diálogo (es privado: contiene el token, no lo compartas ni lo pegues en chats).
+2. La PC tiene que estar en la **red de la fábrica** y tiene que **confiar en el certificado** de la app: en Windows, con la carpeta `infra\certificado-portable` (doble clic en `instalar-certificado.bat`). Para Claude Code, además, hay que definir la variable de entorno `NODE_EXTRA_CA_CERTS` con la ruta del archivo `.crt` (`certificado-para-tablets.crt`); lo hace quien administra la PC.
+3. Abrí una terminal en esa PC, pegá el comando y Enter. Tiene esta forma:
+
+   ```
+   claude mcp add --transport http --scope user seguimiento <URL de la app>/api/mcp --header "Authorization: Bearer <token>"
+   ```
+
+4. Abrí Claude Code y preguntale cosas de la app («¿qué le falta cargar a la orden 264703?»). Si responde que el token es inválido, vencido o revocado, pedile al admin uno nuevo.
+
+Claude solo sabe lo que está cargado en la app (órdenes, documentación, planificación y planillas): si algo no aparece, lo dice. Cuando le pidas un archivo, te devuelve un **link** a la pantalla correspondiente en vez del archivo.
+
 ### Aviso de red
 
 La app exige que el dispositivo esté en la red de Neostone SA. Como un navegador no puede leer el nombre del Wi-Fi, lo que se comprueba es que el servidor sea alcanzable: cada 5 segundos la app consulta `/red/estado`, y tras 2 fallos seguidos cubre toda la pantalla con un aviso hasta que vuelva la conexión (se recupera sola):
