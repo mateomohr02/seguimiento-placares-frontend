@@ -243,7 +243,7 @@ Solo hay que editarlo si la PC pasa a otro rango (por ejemplo `192.168.10.x`: us
 Correlo desde la **carpeta raíz del proyecto** (`seguimiento-placares`, no desde `app\frontend`), porque `infra\Caddyfile` es una ruta relativa a ella:
 
 ```powershell
-cd "C:\Users\Usuario\Desktop\Claude Projects\seguimiento-placares"
+cd "D:\Claude Projects\seguimiento-placares"
 $caddy = "$env:LOCALAPPDATA\Microsoft\WinGet\Packages\CaddyServer.Caddy_Microsoft.Winget.Source_8wekyb3d8bbwe\caddy.exe"
 & $caddy validate --config infra\Caddyfile --adapter caddyfile
 & $caddy reload --config infra\Caddyfile
