@@ -13,6 +13,7 @@ export const PERMISOS = {
   PLANILLAS_VER: "planillas.ver",
   PLANILLAS_INDICADORES: "planillas.indicadores",
   PLANILLAS_CONFIGURAR: "planillas.configurar",
+  TOKENS_GESTIONAR: "tokens.gestionar",
 } as const;
 
 export type Permiso = (typeof PERMISOS)[keyof typeof PERMISOS];

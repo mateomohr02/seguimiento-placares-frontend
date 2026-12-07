@@ -17,6 +17,8 @@ export class ApiError extends Error {
   constructor(
     message: string,
     readonly status?: number,
+    /** Campo `data` del sobre de error (ej. los `pendientes` de un 422). */
+    readonly data?: unknown,
   ) {
     super(message);
   }
@@ -38,7 +40,7 @@ export async function apiFetch<TResponse>(
   if (res.status === 401) redirect("/login");
 
   if (!res.ok) {
-    throw new ApiError(envelope.message ?? "Error al comunicarse con la API.", res.status);
+    throw new ApiError(envelope.message ?? "Error al comunicarse con la API.", res.status, envelope.data);
   }
 
   return envelope.data;

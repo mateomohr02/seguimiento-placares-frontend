@@ -11,6 +11,25 @@ export interface FotoFila {
 
 export type MesaTamano = "CHICA" | "GRANDE";
 
+/** Tipo de un registro (fila de Lijado/Encolado o tanda de PVC). ANTERIOR = registros previos al cambio: no se puede elegir en uno nuevo. */
+export type TipoRegistro = "PEDIDO" | "REPROCESO" | "RECLAMO" | "MUESTRAS" | "CANTOS" | "ANTERIOR";
+
+/** Pedido con piezas a termolaminar y lo que queda por cargar en una planilla (Lijado, Encolado o PVC). */
+export interface PedidoTermolaminado {
+  codigo_pedido: string;
+  referencia: string | null;
+  total: number;
+  cargado: number;
+  restante: number;
+}
+
+/** Pedido cargado en la app (para Reproceso); `total_termolaminado` es null si no tiene piezas a termolaminar. */
+export interface PedidoVigente {
+  codigo_pedido: string;
+  referencia: string | null;
+  total_termolaminado: number | null;
+}
+
 /** Pedido de una tanda de PVC con las piezas de ese pedido que entraron en la tanda. */
 export interface PedidoFila {
   id: string;
@@ -24,6 +43,8 @@ export interface PedidoFila {
 export interface FilaPlanilla {
   id: string;
   orden: number;
+  /** Las respuestas del servidor siempre lo traen; las versiones viejas del historial pueden no tenerlo. */
+  tipo: TipoRegistro;
   hora_inicio: string | null;
   hora_fin: string | null;
   pedido_codigo: string;
@@ -89,8 +110,8 @@ export interface Planilla {
 }
 
 /** Las versiones guardadas antes de PVC por mesa pueden no traer `pedidos`, `mesa_tamano` ni `mesa_cantidad` (o traer `mesa_chica`/`mesa_grande`). */
-export type FilaVersion = Omit<FilaPlanilla, "fotos" | "pedidos" | "mesa_tamano" | "mesa_cantidad"> &
-  Partial<Pick<FilaPlanilla, "pedidos" | "mesa_tamano" | "mesa_cantidad">> & { mesa_chica?: number | null; mesa_grande?: number | null; fotos: number; fotos_lista?: FotoFila[] };
+export type FilaVersion = Omit<FilaPlanilla, "fotos" | "pedidos" | "mesa_tamano" | "mesa_cantidad" | "tipo"> &
+  Partial<Pick<FilaPlanilla, "pedidos" | "mesa_tamano" | "mesa_cantidad" | "tipo">> & { mesa_chica?: number | null; mesa_grande?: number | null; fotos: number; fotos_lista?: FotoFila[] };
 
 export interface DatosVersion extends VersionPlanilla {
   planilla_id: string;
@@ -109,6 +130,7 @@ export interface RegistroPlanilla {
   estado: EstadoPlanilla;
   operarios: string[];
   orden: number;
+  tipo?: TipoRegistro;
   hora_inicio: string | null;
   hora_fin: string | null;
   pedido_codigo: string;
@@ -132,14 +154,19 @@ export interface ResumenEstacion {
   minutos: number;
   primera: string | null;
   ultima: string | null;
+  /** Piezas cargadas como «Pedido» en esa planilla (borradores incluidos). */
+  cargado: number;
+  /** Total del pedido menos lo cargado; null si el pedido no tiene total. */
+  faltan: number | null;
 }
 
 export interface ResumenPedido {
   pedido: string;
+  /** null: el pedido no está cargado en la app o no tiene piezas a termolaminar. */
+  total: number | null;
   estaciones: Record<Estacion, ResumenEstacion>;
   completo: boolean;
   siguiente: Estacion | null;
-  diferencia: boolean;
 }
 
 export interface Indicadores {
@@ -157,13 +184,17 @@ export interface Indicadores {
     mesas_chicas?: number | null;
     mesas_grandes?: number | null;
     mesas_por_hora?: number | null;
+    porTipo: Record<TipoRegistro, { registros: number; piezas: number }>;
+    /** Registros que no entran en minutos ni en «por hora» por no tener hora de inicio y fin. */
+    registros_sin_hora: number;
   }[];
   mesasPorDia: { fecha: string; chicas: number; grandes: number }[];
   porDia: { fecha: string; piezas: Record<Estacion, number> }[];
-  pedidos: { total: number; completos: number; enProceso: number; conDiferencia: number; detalle: ResumenPedido[] };
+  pedidos: { total: number; completos: number; enProceso: number; sinTotal: number; detalle: ResumenPedido[] };
 }
 
 export interface RegistroTraza {
+  tipo?: TipoRegistro;
   pedido_codigo: string;
   estacion: Estacion;
   estacion_trabajo: EstacionTrabajoRef;

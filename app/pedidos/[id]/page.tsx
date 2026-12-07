@@ -7,6 +7,7 @@ import type { Modulo } from "@/modules/modulo/types/modulo.types";
 import type { PedidoConOrden } from "@/modules/pedido/types/pedido.types";
 import { EstadoBadge } from "@/components/estado-badge";
 import { LineasBadges } from "@/components/linea-badge";
+import { ModulosSinCorte } from "@/modules/pedido/components/modulos-sin-corte";
 import { PedidoNav } from "@/modules/pedido/components/pedido-nav";
 import { TIPOS_OBLIGATORIOS } from "@/modules/documento-pedido/types/documento-pedido.types";
 import { DocumentacionPedido } from "@/modules/documento-pedido/components/documentacion-pedido";
@@ -41,6 +42,11 @@ export default async function PedidoDetallePage({
           </h1>
           <EstadoBadge estado={pedido.estado} />
           <LineasBadges lineas={pedido.lineas} />
+          {pedido.termo_total != null && (
+            <span className="text-sm text-muted-foreground">
+              Termolaminado: <strong className="text-foreground">{pedido.termo_total}</strong>
+            </span>
+          )}
         </div>
       </div>
 
@@ -62,6 +68,8 @@ export default async function PedidoDetallePage({
         <h2 className="text-lg font-semibold">Modulación</h2>
         <ModulosTable modulos={modulos} />
       </section>
+
+      <ModulosSinCorte modulos={pedido.modulos_sin_corte ?? []} />
 
       <DocumentacionPedido
         pedidoId={id}

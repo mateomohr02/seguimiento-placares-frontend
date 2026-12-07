@@ -1,13 +1,15 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { AlertTriangleIcon, ArrowRightIcon, CheckCircle2Icon } from "lucide-react";
 import { apiFetch } from "@/lib/api/api-client";
 import { requireSesion } from "@/lib/auth/sesion";
 import { PERMISOS, puede } from "@/lib/auth/permisos";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ESTACIONES, ETIQUETA_ESTACION, fechaCorta, formatoMinutos, hoyLocal } from "@/modules/planilla/lib/estaciones";
 import { FiltrosFecha, rangoPorDefecto } from "@/modules/planilla/components/filtros-fecha";
-import type { Estacion, Indicadores } from "@/modules/planilla/types/planilla.types";
+import { EtiquetaTipo } from "@/modules/planilla/components/etiqueta-tipo";
+import { AYUDA_SIN_TOTAL, CargadoDeTotal, EstadoPedido } from "@/modules/planilla/components/situacion-pedido";
+import { ETIQUETA_TIPO } from "@/modules/planilla/lib/tipos-registro";
+import type { Estacion, Indicadores, TipoRegistro } from "@/modules/planilla/types/planilla.types";
 
 const COLOR: Record<Estacion, string> = { LIJADO: "var(--chart-2)", ENCOLADO: "var(--chart-1)", PVC: "var(--foreground)" };
 
@@ -51,7 +53,7 @@ export default async function IndicadoresPage({ searchParams }: { searchParams: 
             <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-sm">
               <dt className="text-muted-foreground">Pedidos</dt>
               <dd className="text-right">{e.pedidos}</dd>
-              <dt className="text-muted-foreground">{e.estacion === "PVC" ? "Tandas de mesas" : "Registros"}</dt>
+              <dt className="text-muted-foreground">Registros</dt>
               <dd className="text-right">{e.registros}</dd>
               {e.estacion === "PVC" && (
                 <>
@@ -74,6 +76,26 @@ export default async function IndicadoresPage({ searchParams }: { searchParams: 
                 </>
               )}
             </dl>
+            <div className="flex flex-col gap-1 border-t pt-2">
+              <h3 className="text-sm font-medium">Por tipo de registro</h3>
+              <ul className="flex flex-col gap-1 text-sm">
+                {(Object.keys(ETIQUETA_TIPO) as TipoRegistro[])
+                  .filter((t) => e.porTipo[t].registros > 0 || e.porTipo[t].piezas > 0)
+                  .map((t) => (
+                    <li key={t} className="flex items-center justify-between gap-2">
+                      <EtiquetaTipo tipo={t} />
+                      <span className="tabular-nums">
+                        {e.porTipo[t].registros} reg. · {e.porTipo[t].piezas} piezas
+                      </span>
+                    </li>
+                  ))}
+              </ul>
+            </div>
+            {e.registros_sin_hora > 0 && (
+              <p className="text-xs text-muted-foreground">
+                {e.registros_sin_hora} {e.registros_sin_hora === 1 ? "registro sin hora de fin no entra" : "registros sin hora de fin no entran"} en el cálculo por hora.
+              </p>
+            )}
           </div>
         ))}
       </section>
@@ -154,18 +176,22 @@ export default async function IndicadoresPage({ searchParams }: { searchParams: 
         <h2 className="text-lg font-semibold">Trazabilidad de los pedidos del período</h2>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <Resumen titulo="Pedidos" valor={ind.pedidos.total} />
-          <Resumen titulo="Pasaron por las 3 estaciones" valor={ind.pedidos.completos} />
+          <Resumen titulo="Completos (las 3 planillas)" valor={ind.pedidos.completos} />
           <Resumen titulo="En proceso" valor={ind.pedidos.enProceso} />
-          <Resumen titulo="Con diferencia de piezas" valor={ind.pedidos.conDiferencia} aviso={ind.pedidos.conDiferencia > 0} />
+          <Resumen titulo="Sin total" valor={ind.pedidos.sinTotal} />
         </div>
+        <p className="text-xs text-muted-foreground">
+          Completo: lo cargado como «Pedido» llegó al total en Lijado, Encolado y PVC. Sin total: {AYUDA_SIN_TOTAL.charAt(0).toLowerCase() + AYUDA_SIN_TOTAL.slice(1)}
+        </p>
         <div className="overflow-x-auto rounded-lg border">
           <Table>
             <TableHeader>
               <TableRow>
                 <TableHead>N° pedido</TableHead>
+                <TableHead className="text-right">Total</TableHead>
                 {ESTACIONES.map((e) => (
                   <TableHead key={e} className="text-right">
-                    {ETIQUETA_ESTACION[e]} (piezas)
+                    {ETIQUETA_ESTACION[e]} (cargado)
                   </TableHead>
                 ))}
                 <TableHead>Situación</TableHead>
@@ -174,7 +200,7 @@ export default async function IndicadoresPage({ searchParams }: { searchParams: 
             <TableBody>
               {ind.pedidos.detalle.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={5} className="py-8 text-center text-muted-foreground">
+                  <TableCell colSpan={6} className="py-8 text-center text-muted-foreground">
                     No hay pedidos en este rango.
                   </TableCell>
                 </TableRow>
@@ -186,26 +212,14 @@ export default async function IndicadoresPage({ searchParams }: { searchParams: 
                       {p.pedido}
                     </Link>
                   </TableCell>
+                  <TableCell className="text-right">{p.total ?? "—"}</TableCell>
                   {ESTACIONES.map((e) => (
                     <TableCell key={e} className="text-right">
-                      {p.estaciones[e].registros > 0 ? p.estaciones[e].piezas : "—"}
+                      <CargadoDeTotal e={p.estaciones[e]} total={p.total} />
                     </TableCell>
                   ))}
                   <TableCell>
-                    {p.completo ? (
-                      <span className="inline-flex items-center gap-1 text-sm">
-                        <CheckCircle2Icon className="size-4" /> Completo
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 text-sm text-muted-foreground">
-                        <ArrowRightIcon className="size-4" /> Falta {p.siguiente ? ETIQUETA_ESTACION[p.siguiente] : ""}
-                      </span>
-                    )}
-                    {p.diferencia && (
-                      <span className="ml-2 inline-flex items-center gap-1 text-sm text-destructive">
-                        <AlertTriangleIcon className="size-4" /> Piezas distintas
-                      </span>
-                    )}
+                    <EstadoPedido p={p} />
                   </TableCell>
                 </TableRow>
               ))}
@@ -217,11 +231,11 @@ export default async function IndicadoresPage({ searchParams }: { searchParams: 
   );
 }
 
-function Resumen({ titulo, valor, aviso = false }: { titulo: string; valor: number; aviso?: boolean }) {
+function Resumen({ titulo, valor }: { titulo: string; valor: number }) {
   return (
     <div className="flex flex-col gap-1 rounded-lg border p-3">
       <span className="text-sm text-muted-foreground">{titulo}</span>
-      <span className={`text-2xl font-semibold ${aviso ? "text-destructive" : ""}`}>{valor}</span>
+      <span className="text-2xl font-semibold">{valor}</span>
     </div>
   );
 }

@@ -9,6 +9,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ESTACIONES, ETIQUETA_ESTACION, etiquetaMesa, fechaCorta, formatoMinutos } from "@/modules/planilla/lib/estaciones";
+import { EtiquetaTipo } from "@/modules/planilla/components/etiqueta-tipo";
+import { AYUDA_SIN_TOTAL, EstadoPedido } from "@/modules/planilla/components/situacion-pedido";
 import type { Trazabilidad } from "@/modules/planilla/types/planilla.types";
 
 // Recorrido de un pedido por Lijado → Encolado → PVC según las planillas.
@@ -44,6 +46,10 @@ export default async function TrazabilidadPage({ searchParams }: { searchParams:
               {traza.pedido}
               {traza.referencia ? <span className="ml-2 text-sm font-normal text-muted-foreground">{traza.referencia}</span> : null}
             </h2>
+            <div className="flex flex-wrap items-center gap-x-3 text-sm">
+              <EstadoPedido p={traza} />
+              <span className="text-muted-foreground">{traza.total === null ? AYUDA_SIN_TOTAL : `Total del pedido: ${traza.total} piezas`}</span>
+            </div>
             {traza.pedido_id && (
               <Link href={`/pedidos/${traza.pedido_id}`} className="text-sm underline underline-offset-4">
                 Ver el pedido
@@ -70,6 +76,11 @@ export default async function TrazabilidadPage({ searchParams }: { searchParams:
                         {r.primera === r.ultima ? fechaCorta(r.primera!) : `${fechaCorta(r.primera!)} – ${fechaCorta(r.ultima!)}`}
                         {r.minutos > 0 ? ` · ${formatoMinutos(r.minutos)}` : ""}
                       </span>
+                      {traza.total !== null && (
+                        <span className="text-sm">
+                          Cargado como Pedido: {r.cargado} de {traza.total} · {r.faltan === 0 ? "completo" : `faltan ${r.faltan}`}
+                        </span>
+                      )}
                     </>
                   ) : (
                     <span className="text-sm">Todavía no pasó</span>
@@ -79,12 +90,6 @@ export default async function TrazabilidadPage({ searchParams }: { searchParams:
             })}
           </ol>
 
-          {traza.diferencia && (
-            <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
-              La cantidad de piezas no coincide entre las estaciones por las que pasó este pedido.
-            </p>
-          )}
-
           <div className="overflow-x-auto rounded-lg border">
             <Table>
               <TableHeader>
@@ -92,6 +97,7 @@ export default async function TrazabilidadPage({ searchParams }: { searchParams:
                   <TableHead>Fecha</TableHead>
                   <TableHead>Planilla</TableHead>
                   <TableHead>Estación de trabajo</TableHead>
+                  <TableHead>Tipo</TableHead>
                   <TableHead>Mesa</TableHead>
                   <TableHead>Inicio</TableHead>
                   <TableHead>Fin</TableHead>
@@ -105,7 +111,7 @@ export default async function TrazabilidadPage({ searchParams }: { searchParams:
               <TableBody>
                 {traza.registros.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={11} className="py-8 text-center text-muted-foreground">
+                    <TableCell colSpan={12} className="py-8 text-center text-muted-foreground">
                       Ese pedido no figura en ninguna planilla.
                     </TableCell>
                   </TableRow>
@@ -115,6 +121,9 @@ export default async function TrazabilidadPage({ searchParams }: { searchParams:
                     <TableCell>{fechaCorta(r.fecha)}</TableCell>
                     <TableCell>{ETIQUETA_ESTACION[r.estacion]}</TableCell>
                     <TableCell className="whitespace-nowrap">{r.estacion_trabajo?.nombre ?? "—"}</TableCell>
+                    <TableCell>
+                      <EtiquetaTipo tipo={r.tipo} />
+                    </TableCell>
                     <TableCell className="whitespace-nowrap">{r.estacion === "PVC" ? etiquetaMesa(r.mesa_tamano, r.mesa_cantidad) : "—"}</TableCell>
                     <TableCell>{r.hora_inicio ?? "—"}</TableCell>
                     <TableCell>{r.hora_fin ?? "—"}</TableCell>

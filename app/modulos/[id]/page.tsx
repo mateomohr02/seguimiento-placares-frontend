@@ -4,7 +4,7 @@ import { requireSesion } from "@/lib/auth/sesion";
 import { PERMISOS, puede } from "@/lib/auth/permisos";
 import { PiezasTable } from "@/modules/pieza/components/piezas-table";
 import type { Pieza } from "@/modules/pieza/types/pieza.types";
-import type { ModuloConContexto } from "@/modules/modulo/types/modulo.types";
+import { TERMO_ORIGEN_LABEL, type ModuloConContexto } from "@/modules/modulo/types/modulo.types";
 import { EstadoBadge } from "@/components/estado-badge";
 import { LineaBadge } from "@/components/linea-badge";
 import { PartidaEncabezado } from "@/modules/modulo/components/partida-encabezado";
@@ -42,6 +42,21 @@ export default async function ModuloDetallePage({
           <EstadoBadge estado={modulo.estado} />
           {modulo.linea && <LineaBadge linea={modulo.linea} />}
         </div>
+        {modulo.termo_cantidad != null && (
+          <p className="mt-2 text-sm text-muted-foreground">
+            Termolaminado: <strong className="text-foreground">{modulo.termo_cantidad}</strong>
+            {modulo.termo_origen && <> ({TERMO_ORIGEN_LABEL[modulo.termo_origen]})</>}
+            {modulo.termo_origen && modulo.termo_origen !== "DESPIECE" && modulo.termo_origen !== "COINCIDE" && modulo.termo_despiece != null && (
+              <> — el despiece decía {modulo.termo_despiece} y la partida {modulo.termo_partida ?? "—"}</>
+            )}
+            {modulo.termo_resuelto_por && modulo.termo_resuelto_en && (
+              <>
+                {" "}
+                · resuelto por {modulo.termo_resuelto_por} el {new Date(modulo.termo_resuelto_en).toLocaleDateString("es-AR")}
+              </>
+            )}
+          </p>
+        )}
       </div>
 
       <PartidaEncabezado partida={modulo.partida ?? null} />
