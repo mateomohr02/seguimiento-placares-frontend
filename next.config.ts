@@ -15,6 +15,9 @@ const nextConfig: NextConfig = {
   // Defensa adicional para Server Actions: Caddy ya reenvía x-forwarded-host
   // (con lo cual esto no debería hacer falta), pero se deja explícito.
   experimental: {
+    // Mayor que el límite de 40 MiB del backend para escenas .3d: con el default (10 MB)
+    // proxy.ts corta el body en silencio y la escena se guarda truncada.
+    proxyClientMaxBodySize: "45mb",
     serverActions: {
       allowedOrigins: ["192.168.3.*"],
     },
