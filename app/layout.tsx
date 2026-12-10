@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import { BarraNavegacion } from "@/components/barra-navegacion";
 import { NetworkGuard } from "@/components/network-guard";
 import { Toaster } from "@/components/ui/sonner";
+import { GuardiaLector } from "@/components/guardia-lector";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -33,6 +34,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           {children}
         </NetworkGuard>
         <Toaster />
+        <GuardiaLector />
       </body>
     </html>
   );

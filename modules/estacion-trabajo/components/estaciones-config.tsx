@@ -111,7 +111,7 @@ export function EstacionesConfig({
               <dl className="grid gap-3 text-sm md:grid-cols-4">
                 <div>
                   <dt className="font-medium">Planillas</dt>
-                  <dd className="text-muted-foreground">{e.planillas.length > 0 ? e.planillas.map((p) => ETIQUETA_ESTACION[p] ?? p).join(" · ") : "Ninguna"}</dd>
+                  <dd className="text-muted-foreground">{[...e.planillas.map((p) => ETIQUETA_ESTACION[p] ?? p), ...(e.calidad ? ["Fin de línea (Calidad)"] : []), ...(e.reclamos ? ["Reclamos"] : [])].join(" · ") || "Ninguna"}</dd>
                 </div>
                 <div>
                   <dt className="font-medium">Estado de producción</dt>

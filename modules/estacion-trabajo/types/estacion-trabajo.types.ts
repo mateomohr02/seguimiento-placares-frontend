@@ -19,6 +19,10 @@ export interface EstacionTrabajo {
   planillas: Estacion[];
   /** Estado de producción que marca en la planificación (null = ninguno). */
   estado_id: string | null;
+  /** Completa el parte de Fin de línea (Calidad). */
+  calidad: boolean;
+  /** Completa la planilla de Reclamos (Calidad). */
+  reclamos: boolean;
   /** Planificación asignada a la estación (null = ninguna). Varias estaciones pueden tener la misma. */
   plantilla_planificacion: PlantillaPlanificacion | null;
   usuarios: UsuarioDeEstacion[];
@@ -29,6 +33,8 @@ export interface EstacionTrabajoInput {
   nombre: string;
   planillas: Estacion[];
   estado_id: string | null;
+  calidad: boolean;
+  reclamos: boolean;
   plantilla_planificacion: PlantillaPlanificacion | null;
 }
 

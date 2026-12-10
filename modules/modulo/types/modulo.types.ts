@@ -52,6 +52,8 @@ export interface Modulo {
   termo_resuelto_en?: string | null;
   /** null si el módulo no tiene partida cargada (o el backend todavía no la entrega). */
   partida: Partida | null;
+  /** Controlado por Calidad: estado (y color) de la estación que lo controló; null = no controlado. Reemplaza al estado de corte en pantalla. */
+  calidad?: { estado: string; color: string | null } | null;
 }
 
 export interface ModuloConContexto extends Modulo {
