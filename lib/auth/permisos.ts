@@ -14,6 +14,8 @@ export const PERMISOS = {
   PLANILLAS_INDICADORES: "planillas.indicadores",
   PLANILLAS_CONFIGURAR: "planillas.configurar",
   TOKENS_GESTIONAR: "tokens.gestionar",
+  CALIDAD_CONTROLAR: "calidad.controlar",
+  CALIDAD_INDICADORES: "calidad.indicadores",
 } as const;
 
 export type Permiso = (typeof PERMISOS)[keyof typeof PERMISOS];
@@ -26,6 +28,10 @@ export interface EstacionSesion {
   planillas: string[];
   /** Estado de producción que marca la estación en la planificación (null = ninguno). */
   estado_id: string | null;
+  /** La estación completa el parte de Fin de línea (Calidad). */
+  calidad: boolean;
+  /** La estación carga la planilla de Reclamos (Calidad). */
+  reclamos: boolean;
 }
 
 export interface Sesion {
@@ -59,6 +65,16 @@ export const estacionesConPlanilla = (sesion: Sesion, tipo: string) => sesion.es
 export const puedeAbrirPlanillaDe = (sesion: Sesion, tipo: string, estacionTrabajoId: string) =>
   puede(sesion, PERMISOS.PLANILLAS_COMPLETAR) &&
   (puede(sesion, PERMISOS.PLANILLAS_CONFIGURAR) || estacionesConPlanilla(sesion, tipo).some((e) => e.id === estacionTrabajoId));
+
+/** ¿Puede escanear/cargar Fin de línea? Exige el permiso y ser operario de una estación con «Fin de línea» (sin excepciones: técnica/gerencia/admin solo ven). */
+// Admin carga en todas las estaciones de Calidad (decisión del usuario, 2026-12-09); técnica y gerencia solo miran.
+export const puedeControlarCalidad = (sesion: Sesion) => sesion.rol === "admin" || (puede(sesion, PERMISOS.CALIDAD_CONTROLAR) && sesion.estaciones.some((e) => e.calidad));
+
+/** ¿Puede cargar reclamos? Exige el permiso y ser operario de una estación con «Reclamos». */
+export const puedeCargarReclamos = (sesion: Sesion) => sesion.rol === "admin" || (puede(sesion, PERMISOS.CALIDAD_CONTROLAR) && sesion.estaciones.some((e) => e.reclamos));
+
+/** ¿Puede ver el parte y los reclamos? Los operarios de esas planillas, y en solo lectura quien ve indicadores (técnica, gerencia, admin). */
+export const puedeVerCalidad = (sesion: Sesion) => puedeControlarCalidad(sesion) || puedeCargarReclamos(sesion) || puede(sesion, PERMISOS.CALIDAD_INDICADORES);
 
 const ESTACIONES_PLANILLA = ["LIJADO", "ENCOLADO", "PVC"];
 

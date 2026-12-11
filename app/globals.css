@@ -57,7 +57,7 @@
      carbón (#1A1A1A, encabezados/botones), bronce (#9C7A4C, acento), beige
      cálido (#F4F2EF, bandas de tabla) y grises cálidos para texto/bordes.
      Tema claro: fondo blanco, letra oscura. */
-  --barra-h: 5.75rem; /* alto de la barra de navegación: dos filas en celular (pantallas completas lo descuentan) */
+  --barra-h: 3.5rem; /* alto de la barra de navegación, una sola fila en todos los tamaños (pantallas completas lo descuentan) */
   --background: #ffffff;
   --foreground: #1a1a1a;
   --card: #ffffff;
@@ -93,12 +93,6 @@
   --sidebar-ring: #9c7a4c;
 }
 
-/* Desde lg la barra de navegación es de una sola fila. */
-@media (min-width: 1024px) {
-  :root {
-    --barra-h: 3.5rem;
-  }
-}
 
 .dark {
   /* Carbón oscuro de Neostone (~#2b2b2b, el fondo de su header/nav) en vez

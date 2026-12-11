@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { cn } from "cn";
 import { LineaBadge } from "@/components/linea-badge";
-import { EstadoBadge } from "@/components/estado-badge";
+import { EstadoModulo } from "@/modules/modulo/components/estado-modulo";
 import {
   Table,
   TableBody,
@@ -53,7 +53,8 @@ function FilaModulo({ modulo, onPartida }: { modulo: Modulo; onPartida: (m: Modu
           {modulo.idEscena}
         </Link>
       </TableCell>
-      <TableCell>
+      {/* La descripción hace salto de línea: si no, las largas empujan «Estado» fuera de la pantalla. */}
+      <TableCell className="whitespace-normal">
         <Link href={`/modulos/${modulo.id}`} draggable={false} className="inline-flex min-h-11 items-center hover:underline">
           {modulo.descripcion}
         </Link>
@@ -62,7 +63,7 @@ function FilaModulo({ modulo, onPartida }: { modulo: Modulo; onPartida: (m: Modu
       <TableCell>{modulo.despieceTiposCount}</TableCell>
       <TableCell>{modulo.termo_cantidad ?? "—"}</TableCell>
       <TableCell>
-        <EstadoBadge estado={modulo.estado} />
+        <EstadoModulo modulo={modulo} />
       </TableCell>
     </TableRow>
   );

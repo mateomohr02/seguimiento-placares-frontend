@@ -5,6 +5,7 @@ import { requireSesion } from "@/lib/auth/sesion";
 import { PERMISOS, puede } from "@/lib/auth/permisos";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ESTACIONES, ETIQUETA_ESTACION, fechaCorta, formatoMinutos, hoyLocal } from "@/modules/planilla/lib/estaciones";
+import { PestanasIndicadores } from "@/components/pestanas-indicadores";
 import { FiltrosFecha, rangoPorDefecto } from "@/modules/planilla/components/filtros-fecha";
 import { EtiquetaTipo } from "@/modules/planilla/components/etiqueta-tipo";
 import { AYUDA_SIN_TOTAL, CargadoDeTotal, EstadoPedido } from "@/modules/planilla/components/situacion-pedido";
@@ -25,6 +26,7 @@ export default async function IndicadoresPage({ searchParams }: { searchParams: 
 
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-6">
+      <PestanasIndicadores sesion={sesion} actual="termolaminado" desde={desde} hasta={hasta} />
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold">Indicadores — Termolaminado</h1>

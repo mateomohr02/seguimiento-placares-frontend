@@ -21,11 +21,13 @@ interface Valores extends EstacionTrabajoInput {
   usuarios_ids: string[];
 }
 
-const vacio = (): Valores => ({ nombre: "", planillas: [], estado_id: null, plantilla_planificacion: null, usuarios_ids: [] });
+const vacio = (): Valores => ({ nombre: "", planillas: [], estado_id: null, calidad: false, reclamos: false, plantilla_planificacion: null, usuarios_ids: [] });
 const desdeEstacion = (e: EstacionTrabajo): Valores => ({
   nombre: e.nombre,
   planillas: e.planillas,
   estado_id: e.estado_id,
+  calidad: e.calidad,
+  reclamos: e.reclamos,
   plantilla_planificacion: e.plantilla_planificacion,
   usuarios_ids: e.usuarios.map((u) => u.id),
 });
@@ -85,12 +87,14 @@ export function EstacionDialog({
     startTransition(async () => {
       let r;
       if (!estacion) {
-        r = await crearEstacionAction({ nombre, planillas, estado_id: v.estado_id, plantilla_planificacion: v.plantilla_planificacion }, usuarios ? v.usuarios_ids : []);
+        r = await crearEstacionAction({ nombre, planillas, estado_id: v.estado_id, calidad: v.calidad, reclamos: v.reclamos, plantilla_planificacion: v.plantilla_planificacion }, usuarios ? v.usuarios_ids : []);
       } else {
         const c: EstacionTrabajoCambios = {};
         if (nombre !== estacion.nombre) c.nombre = nombre;
         if (!mismo(planillas, estacion.planillas)) c.planillas = planillas;
         if (v.estado_id !== estacion.estado_id) c.estado_id = v.estado_id;
+        if (v.calidad !== estacion.calidad) c.calidad = v.calidad;
+        if (v.reclamos !== estacion.reclamos) c.reclamos = v.reclamos;
         if (v.plantilla_planificacion !== estacion.plantilla_planificacion) c.plantilla_planificacion = v.plantilla_planificacion;
         if (usuarios && !mismo(v.usuarios_ids, estacion.usuarios.map((u) => u.id))) c.usuarios_ids = v.usuarios_ids;
         if (Object.keys(c).length === 0) {
@@ -166,6 +170,34 @@ export function EstacionDialog({
               disabled={pendiente}
             />
           </fieldset>
+
+          <label className="flex min-h-11 items-center gap-2.5 rounded-lg border px-3 py-1.5 text-sm">
+            <input
+              type="checkbox"
+              className="size-5 accent-primary"
+              checked={v.calidad}
+              onChange={(e) => setV((p) => ({ ...p, calidad: e.target.checked }))}
+              disabled={pendiente}
+            />
+            <span className="flex flex-col">
+              <span className="font-medium">Fin de línea (Calidad)</span>
+              <span className="text-xs text-muted-foreground">Sus operarios completan el parte diario de Fin de línea escaneando las etiquetas.</span>
+            </span>
+          </label>
+
+          <label className="flex min-h-11 items-center gap-2.5 rounded-lg border px-3 py-1.5 text-sm">
+            <input
+              type="checkbox"
+              className="size-5 accent-primary"
+              checked={v.reclamos}
+              onChange={(e) => setV((p) => ({ ...p, reclamos: e.target.checked }))}
+              disabled={pendiente}
+            />
+            <span className="flex flex-col">
+              <span className="font-medium">Reclamos</span>
+              <span className="text-xs text-muted-foreground">Sus operarios cargan los reclamos (HT-…) de Calidad.</span>
+            </span>
+          </label>
 
           <fieldset className="flex flex-col gap-1.5 text-sm">
             <legend className="mb-1 font-medium">Operarios de la estación</legend>
