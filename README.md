@@ -592,6 +592,7 @@ Cada marca de Fin de línea día por día (rango desde/hasta, filtros por column
 
 ### Parte Diario (`Parte Diario`) y Reclamos (`Reclamos`)
 - El buscador de pedidos de Calidad (`buscador-pedido.tsx`) busca solo mientras se escribe, desde 2 caracteres, sin botón. En «Agregar un pedido terminado a mano» no aparecen los pedidos que ya figuran como terminados (§23.21). Ese buscador y «Marcar un módulo a mano» se ven siempre (sin desplegable), y los pedidos terminados del día enlazan a su detalle (§23.22).
+- **Indicadores v2 (rama `feature/indicadores-v2`)**: /indicadores de Calidad con título, fórmula y tendencia esperada por métrica, comparación con el período anterior de igual duración, días trabajados (con producción) y horas productivas (9 h 20 min por día), segmentación por modelo o acabado y fechas cortas. Ver `diseño.md` §23.23.
 - En Calidad, todo módulo de la app cuenta como módulo, aunque su capítulo en TeoWin sea «ACCESORIOS» (p. ej. zócalos Ciro+): ver `diseño.md` §23.19.
 - Operarios y observaciones del Parte Diario se guardan solos (1,2 s) y también al salir de la pantalla, al ocultar la página o al cerrar (`keepalive`). Las fechas válidas van del 01/01/2020 a hoy.
 - El **Parte Diario** queda como **registro del día**: lo controlado (el código de pedido abre su detalle si está en la app; con cancelar y marcar a mano), los pedidos terminados, las personas y las observaciones (se guardan solas). Botón **Ir a escanear**.
