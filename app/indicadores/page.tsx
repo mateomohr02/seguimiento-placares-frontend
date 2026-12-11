@@ -41,28 +41,30 @@ export default async function IndicadoresPage({ searchParams }: { searchParams: 
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-6">
+    <main className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 py-6">
       <PestanasIndicadores sesion={sesion} actual="calidad" desde={desde} hasta={hasta} />
       <div>
         <h1 className="text-xl font-semibold">Indicadores — Calidad (terminados)</h1>
-        <p className="text-sm text-muted-foreground">Módulos controlados por Calidad. Elegí el período con los atajos o las fechas; el rango máximo es de 400 días.</p>
+        <p className="text-sm text-muted-foreground">Módulos controlados por Calidad (rango máximo: 400 días).</p>
       </div>
-      <nav aria-label="Atajos de período" className="flex flex-wrap gap-2">
-        {atajosFecha(hoy).map((a) => {
-          const activo = a.desde === desde && a.hasta === hasta;
-          return (
-            <Link
-              key={a.id}
-              href={`/indicadores?desde=${a.desde}&hasta=${a.hasta}`}
-              aria-current={activo ? "true" : undefined}
-              className={cn("inline-flex h-11 items-center rounded-full border px-5 text-sm font-medium", activo ? "border-primary bg-primary text-primary-foreground" : "bg-background hover:bg-muted")}
-            >
-              {a.etiqueta}
-            </Link>
-          );
-        })}
-      </nav>
-      <FiltrosFecha action="/indicadores" desde={desde} hasta={hasta} />
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <nav aria-label="Atajos de período" className="flex flex-wrap gap-1.5">
+          {atajosFecha(hoy).map((a) => {
+            const activo = a.desde === desde && a.hasta === hasta;
+            return (
+              <Link
+                key={a.id}
+                href={`/indicadores?desde=${a.desde}&hasta=${a.hasta}`}
+                aria-current={activo ? "true" : undefined}
+                className={cn("inline-flex h-9 items-center rounded-full border px-3 text-sm font-medium", activo ? "border-primary bg-primary text-primary-foreground" : "bg-background hover:bg-muted")}
+              >
+                {a.etiqueta}
+              </Link>
+            );
+          })}
+        </nav>
+        <FiltrosFecha action="/indicadores" desde={desde} hasta={hasta} compacto />
+      </div>
       {error && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">{error}</p>}
       {datos && <IndicadoresCalidad key={`${desde}-${hasta}`} datos={datos} anterior={anterior} />}
     </main>

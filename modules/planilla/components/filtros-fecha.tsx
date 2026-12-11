@@ -1,5 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { cn } from "cn";
 
 // Formulario GET de filtros (rango de fechas y los extras de cada vista). Sin JavaScript:
 // recarga la página con los filtros en la URL.
@@ -8,25 +9,30 @@ export function FiltrosFecha({
   desde,
   hasta,
   children,
+  compacto = false,
 }: {
   action: string;
   desde: string;
   hasta: string;
   children?: React.ReactNode;
+  /** Una fila baja, sin recuadro y con las etiquetas al costado (para ir junto a los atajos). */
+  compacto?: boolean;
 }) {
+  const alto = compacto ? "h-9" : "h-11";
+  const etiqueta = cn("flex gap-1 text-sm", compacto ? "items-center gap-2" : "flex-col");
   return (
     // key: si cambia el rango (p. ej. con un atajo), los campos se rearman con el valor nuevo; Base UI no acepta cambiar defaultValue.
-    <form key={`${desde}|${hasta}`} action={action} method="get" className="flex flex-wrap items-end gap-3 rounded-lg border p-3">
-      <label className="flex flex-col gap-1 text-sm">
+    <form key={`${desde}|${hasta}`} action={action} method="get" className={cn("flex flex-wrap items-end gap-3", compacto ? "items-center gap-2" : "rounded-lg border p-3")}>
+      <label className={etiqueta}>
         <span className="font-medium">Desde</span>
-        <Input type="date" name="desde" defaultValue={desde} className="h-11 w-40" />
+        <Input type="date" name="desde" defaultValue={desde} className={cn(alto, "w-40")} />
       </label>
-      <label className="flex flex-col gap-1 text-sm">
+      <label className={etiqueta}>
         <span className="font-medium">Hasta</span>
-        <Input type="date" name="hasta" defaultValue={hasta} className="h-11 w-40" />
+        <Input type="date" name="hasta" defaultValue={hasta} className={cn(alto, "w-40")} />
       </label>
       {children}
-      <Button type="submit" className="h-11 px-5">
+      <Button type="submit" className={cn(alto, "px-4")}>
         Filtrar
       </Button>
     </form>
