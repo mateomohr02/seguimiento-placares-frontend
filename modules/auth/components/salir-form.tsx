@@ -10,8 +10,8 @@ import { logoutAction } from "../actions/login.action";
 export function SalirForm() {
   return (
     <form action={logoutAction} onSubmit={limpiarHistorialEscaneo}>
-      <Button type="submit" variant="ghost" size="sm" className="gap-1">
-        <LogOutIcon /> Salir
+      <Button type="submit" variant="ghost" size="sm" className="gap-1" aria-label="Salir">
+        <LogOutIcon aria-hidden /> <span className="sr-only sm:not-sr-only">Salir</span>
       </Button>
     </form>
   );

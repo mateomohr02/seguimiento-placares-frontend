@@ -15,7 +15,8 @@ export function FiltrosFecha({
   children?: React.ReactNode;
 }) {
   return (
-    <form action={action} method="get" className="flex flex-wrap items-end gap-3 rounded-lg border p-3">
+    // key: si cambia el rango (p. ej. con un atajo), los campos se rearman con el valor nuevo; Base UI no acepta cambiar defaultValue.
+    <form key={`${desde}|${hasta}`} action={action} method="get" className="flex flex-wrap items-end gap-3 rounded-lg border p-3">
       <label className="flex flex-col gap-1 text-sm">
         <span className="font-medium">Desde</span>
         <Input type="date" name="desde" defaultValue={desde} className="h-11 w-40" />

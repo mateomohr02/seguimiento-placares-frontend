@@ -296,7 +296,7 @@ Al abrir la app aparece la pantalla de **PIN** (teclado numérico en pantalla; *
 | `fabrica` (operarios) | Ver órdenes, pedidos, módulos, despieces y documentación; **Escanear** y **Finalizado / Pendiente** por pieza; **anotar** sobre los documentos (puede deshacer lo que anota en esa sesión, pero **no** borrar anotaciones ya guardadas); **completar las planillas de Termolaminado de sus estaciones de trabajo** y ver sus registros. No ve "Agregar orden", Archivar ni Eliminar, ni subir/eliminar documentos |
 | `gerencia` | Solo lectura: no ve "Escanear" (entrar a `/escaneo` lo devuelve al listado), ni botones de piezas, ni "Anotar", ni subir/eliminar. Ve los registros, indicadores y la planificación de Termolaminado |
 
-La barra de navegación suma, según los permisos: **Lijado · Encolado · PVC** (solo los tipos de planilla de las estaciones de trabajo del usuario; técnica y admin, que no tienen estación, ven los tres y eligen la estación al entrar), **Planificación**, **Registros**, **Indicadores** (solo técnica, gerencia y admin; `fabrica` no los ve), para técnica **Configurar** (estados de producción y estaciones de trabajo) y, con `usuarios.gestionar` (técnica y admin), **Usuarios**.
+La barra de navegación es **mobile first**: en celular y tablet (menos de 1024 px) muestra logo, usuario, «Salir» (solo ícono en celular) y un botón **Menú** que despliega todas las secciones agrupadas en botones grandes (se cierra con Escape, tocando afuera o al elegir una); desde 1024 px cada área es un **menú desplegable** con sus *Planillas* y su *Consulta* (**Termolaminado**: Lijado, Encolado, PVC y Registros; **Calidad**: Escanear, Parte Diario, Reclamos y Registros; `diseño.md` §23.25) y la **tuerca** de la derecha agrupa **Configuración de Fábrica** y **Configurar Usuarios** (`components/nav-links.tsx`; alto fijo `--barra-h` 3.5rem; `diseño.md` §23.24). Suma, según los permisos: en Termolaminado, **Lijado · Encolado · PVC** (solo los tipos de planilla de las estaciones de trabajo del usuario; técnica y admin, que no tienen estación, ven los tres y eligen la estación al entrar), **Planificación** (entrada propia, fuera del grupo Termolaminado: cada uno ve la de sus estaciones, p. ej. la de Calidad), **Registros**, **Indicadores** (entrada única fuera de los grupos, con pestañas Calidad y Termolaminado; solo técnica, gerencia y admin; `fabrica` no los ve), bajo la tuerca, para técnica **Configuración de Fábrica** (estados de producción y estaciones de trabajo) y, con `usuarios.gestionar` (técnica y admin), **Configurar Usuarios**.
 
 ### Usuarios (`/usuarios`, técnica y admin)
 
@@ -570,6 +570,42 @@ Las server actions de `modules/planificacion` siguen cargando/editando/quitando 
 - **Configurar** (`planillas.configurar`, técnica): el catálogo de **estados de producción** (con el **color** de cada uno: paleta o selector libre) y las **estaciones de trabajo**. Cada estación (termolaminado1, mecanizado1, cortadora1…) muestra sus **planillas** (Lijado, Encolado, PVC), su **estado de producción** y sus **operarios**. **Nueva estación** y **Editar** abren un formulario con nombre (único), planillas, estado (o «Ninguno»), **planificación** (Ninguna, Termolaminado o Calidad: la que ven los operarios de la estación; varias estaciones pueden tener la misma) y operarios (casillas con las personas activas; los dados de baja que seguían asignados aparecen marcados «dado de baja» para poder quitarlos). Asignar operarios requiere además `usuarios.gestionar`; sin él se ven pero no se cambian. Una estación **no se borra**: **Desactivar** (con confirmación) hace que sus operarios dejen de ver sus planillas y su estado, y conserva sus planillas históricas; **Mostrar desactivadas** las lista y **Reactivar** la recupera. Los operarios ven los cambios al recargar la página. Los nombres de operarios ya no se cargan a mano: son las personas de la pantalla **Usuarios**. El contador de cada estado del catálogo cuenta **estaciones** («2 estaciones · 5 marcas»).
 
 ---
+
+## Calidad — Fin de línea
+
+Reemplaza el «Parte Diario de Producción» de papel. Pensado para la PC de Calidad con **lector de código de barras USB**.
+
+### Planillas y quién carga
+- Técnica marca en Configurar la estación con las planillas **«Fin de línea (Calidad)»** y/o **«Reclamos»** y le asigna los operarios (igual que Termolaminado).
+- **Solo los operarios de esa estación cargan, y admin en todas.** Técnica y gerencia ven el parte, los reclamos y los indicadores en solo lectura.
+
+### Escanear (`Escanear` en la barra, `/calidad/<estación>/escanear`)
+- Para ver el trabajo del momento. El campo de escaneo está siempre listo: **etiqueta del módulo** (QR), etiqueta de una pieza o, si no se lee, **pedido + ID del módulo** (ej. `TR-01358_001 10`). El módulo queda **controlado** con fecha y hora (se guardan; se ven en el Parte Diario y los indicadores).
+- Dos columnas: a la izquierda el **módulo escaneado** con una franja de color según el resultado (verde controlado, ámbar ya estaba, rojo error, gris cancelado), los botones **Cancelar** (con motivo) y **Ver pedido**, y la **partida grande** (medidas L/H/P arriba y el detalle en dos columnas). A la derecha el **pedido**: contador «Módulos N de M», la modulación con el estado **Control de Calidad** en los controlados y los **accesorios agrupados** (misma descripción y medidas: «1 de 2»).
+- Solo tiene etiqueta lo que está en la modulación: un ID que no está en el pedido da error y no se registra. Si el pedido no está en la app, lo registra igual con los datos del QR.
+- Cuando a un pedido solo le faltan accesorios, aparece la **revisión final** para confirmarlo como **pedido terminado**.
+- **Historial 24 h**: botón en Escanear con los módulos que marcó el usuario en las últimas 24 horas, leídos del servidor (`GET /calidad/mis-controles`, `modules/calidad/hooks/use-historial-calidad.ts`): se ve igual en cualquier equipo o dirección. Los escaneos «Ya estaba» no aparecen (no se guardan). Ver `diseño.md` §23.20.
+- **El lector solo funciona en Escanear**: en las demás pantallas, una ráfaga de teclas tan rápida como la del lector (3 o más teclas a menos de 40 ms) se ignora y aparece el aviso «Lectura del lector ignorada» con un botón **Ir a Escanear** (`components/guardia-lector.tsx`; libres: Escanear, el ingreso y el escaneo de piezas). Así sus TAB y su Enter no tocan botones al azar.
+
+### Registros de Calidad (`Registros` del grupo Calidad, `/calidad/registros`)
+Cada marca de Fin de línea día por día (rango desde/hasta, filtros por columna). El operario ve las de sus estaciones; admin, técnica y gerencia, todas. Ver `diseño.md` §23.17.
+
+### Parte Diario (`Parte Diario`) y Reclamos (`Reclamos`)
+- **Acabados** (controles y reclamos): Melamina, Melamina con vidrio, Termolaminado 3D, Termolaminado 3D con vidrio, Marco de aluminio y Marco de aluminio con vidrio (`diseño.md` §23.25).
+- **Reclamos**: HT obligatorio y, **o bien** filas de módulos cargadas a mano (cantidad, tipo, acabado), **o bien** un **Número TeoWin** del que se traen todos sus módulos (excluyentes, §23.26). Indicadores de reclamos por tipo, acabado, modelo y origen, y tasa cada 100 módulos (`diseño.md` §23.24).
+- El buscador de pedidos de Calidad (`buscador-pedido.tsx`) busca solo mientras se escribe, desde 2 caracteres, sin botón. En «Agregar un pedido terminado a mano» no aparecen los pedidos que ya figuran como terminados (§23.21). Ese buscador y «Marcar un módulo a mano» se ven siempre (sin desplegable), y los pedidos terminados del día enlazan a su detalle (§23.22).
+- **Indicadores v2 (rama `feature/indicadores-v2`)**: /indicadores de Calidad con título, fórmula y tendencia esperada por métrica, comparación con el período anterior de igual duración, días trabajados (con producción) y horas productivas (9 h 20 min por día), segmentación por modelo o acabado y fechas cortas. Ver `diseño.md` §23.23.
+- En Calidad, todo módulo de la app cuenta como módulo, aunque su capítulo en TeoWin sea «ACCESORIOS» (p. ej. zócalos Ciro+): ver `diseño.md` §23.19.
+- Operarios y observaciones del Parte Diario se guardan solos (1,2 s) y también al salir de la pantalla, al ocultar la página o al cerrar (`keepalive`). Las fechas válidas van del 01/01/2020 a hoy.
+- El **Parte Diario** queda como **registro del día**: lo controlado (el código de pedido abre su detalle si está en la app; con cancelar y marcar a mano), los pedidos terminados, las personas y las observaciones (se guardan solas). Botón **Ir a escanear**.
+- **Reclamos**: pantalla propia por estación y fecha; no tienen etiqueta y se cargan a mano con el código `HT-`.
+
+### Indicadores (`Indicadores` en la barra, `/indicadores`; técnica, gerencia y admin)
+Una sola entrada en la barra (ya no hay «Indicadores» dentro de Termolaminado ni de Calidad). Abre por defecto **Calidad · terminados**; arriba, pestañas para pasar a **Termolaminado** (`/planillas/indicadores`) conservando las fechas (`components/pestanas-indicadores.tsx`). `/calidad/indicadores` redirige a `/indicadores`. Quien solo tiene `planillas.indicadores` va directo a Termolaminado.
+
+Período con atajos (Hoy, Ayer, Esta semana, Semana pasada, Este mes, Mes pasado, Últimos 30 días) o desde/hasta, y filtros por catálogo, modelo, terminación, tipo y pedido que valen para todo el panel. Tarjetas (módulos y pedidos terminados, promedio por día con actividad, pedidos que pasaron por Fin de línea, accesorios, módulos en reclamos); gráficos de **módulos terminados por día** apilados por acabado y de **pedidos terminados por día** (por semana si el rango pasa de 62 días; tooltip y «Ver como tabla»); desgloses por acabado, modelo y catálogo; pedidos terminados (con enlace al pedido) y reclamos; y la tabla detallada agrupable, plegada, con su propio rango **desde/hasta** (dentro del período de arriba; muestra el total de ese rango, sin columna de período). Gráficos hechos a mano en `modules/calidad/components/grafico-barras.tsx`; cálculos en `modules/calidad/lib/indicadores.ts` (con `_autoprueba`). Ver `diseño.md` §23.14.
+
+En el detalle de un pedido y del módulo, el **Estado** de un módulo controlado pasa a ser el estado de la estación de Calidad que lo controló (p. ej. «Control de Calidad», con su color) en lugar de «Pendiente». La hora y quién no se muestran ahí: quedan en el parte del día y los indicadores.
 
 ## Diseño visual
 

@@ -5,7 +5,7 @@ import { PERMISOS, puede } from "@/lib/auth/permisos";
 import { PiezasTable } from "@/modules/pieza/components/piezas-table";
 import type { Pieza } from "@/modules/pieza/types/pieza.types";
 import { TERMO_ORIGEN_LABEL, type ModuloConContexto } from "@/modules/modulo/types/modulo.types";
-import { EstadoBadge } from "@/components/estado-badge";
+import { EstadoModulo } from "@/modules/modulo/components/estado-modulo";
 import { LineaBadge } from "@/components/linea-badge";
 import { PartidaEncabezado } from "@/modules/modulo/components/partida-encabezado";
 
@@ -39,7 +39,7 @@ export default async function ModuloDetallePage({
           <h1 className="text-xl font-semibold">
             Módulo {modulo.idEscena} — {modulo.descripcion}
           </h1>
-          <EstadoBadge estado={modulo.estado} />
+          <EstadoModulo modulo={modulo} />
           {modulo.linea && <LineaBadge linea={modulo.linea} />}
         </div>
         {modulo.termo_cantidad != null && (
