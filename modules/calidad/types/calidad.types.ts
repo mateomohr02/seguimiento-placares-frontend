@@ -1,6 +1,7 @@
 // Calidad: Parte diario de Fin de línea — espejo de los DTOs de /api/calidad (diseño.md §23.7).
+import type { AcabadoModulo, TipoModulo } from "../lib/formato";
 export type Catalogo = "COCINAS" | "PLACARES";
-export type Terminacion = "MELAMINA" | "VIDRIO" | "PVC";
+export type Terminacion = AcabadoModulo | "VIDRIO";
 
 export interface Clasificacion {
   catalogo: Catalogo | null;
@@ -98,11 +99,33 @@ export interface EscaneoDTO {
   avance: AvanceDTO | null;
 }
 
+export interface ReclamoModuloDTO {
+  id: string;
+  cantidad: number;
+  tipo: TipoModulo;
+  acabado: AcabadoModulo;
+  modelo: string | null;
+  id_escena: number | null;
+  descripcion: string | null;
+  capitulo: string | null;
+}
+
+/** Pedido de TeoWin traído para armar el detalle de un reclamo (GET reclamos/pedido-teowin/:codigo). */
+export interface PedidoTeowinReclamo {
+  pedido_codigo: string;
+  cliente: string | null;
+  modulos: Omit<ReclamoModuloDTO, "id">[];
+}
+
 export interface ReclamoDTO {
   id: string;
   codigo: string;
-  pedido_original: string | null;
+  /** Pedido que se creó en TeoWin para volver a cortar piezas (no es el pedido original). */
+  pedido_recorte: string | null;
+  /** Total: suma de las cantidades del detalle. */
   modulos: number;
+  /** Los reclamos viejos vienen sin detalle. */
+  detalle: ReclamoModuloDTO[];
   observaciones: string | null;
   creado_en: string;
   creado_por: string;
@@ -143,12 +166,20 @@ export interface IndicadorControl {
   cantidad: number;
 }
 
+export interface ReclamoIndicador {
+  fecha: string;
+  codigo: string;
+  modulos: number;
+  pedido_recorte: string | null;
+  detalle: { cantidad: number; tipo: TipoModulo; acabado: AcabadoModulo; modelo: string | null }[];
+}
+
 export interface IndicadoresDTO {
   desde: string;
   hasta: string;
   controles: IndicadorControl[];
   pedidos_terminados: { fecha: string; pedido_id: string | null; pedido_codigo: string; cliente: string | null; confirmado_en: string }[];
-  reclamos: { fecha: string; codigo: string; modulos: number }[];
+  reclamos: ReclamoIndicador[];
 }
 
 export interface PedidoBuscado {

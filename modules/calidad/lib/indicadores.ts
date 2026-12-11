@@ -1,6 +1,6 @@
 // Agrupar y filtrar los controles de Calidad para los indicadores (diseño.md §23.7). Lógica pura, sin React.
-import type { IndicadorControl } from "../types/calidad.types";
-import { ETIQUETA_CATALOGO, ETIQUETA_TERMINACION } from "./formato";
+import type { IndicadorControl, ReclamoIndicador } from "../types/calidad.types";
+import { ACABADOS_MODULO, ETIQUETA_ACABADO_MODULO, ETIQUETA_CATALOGO, ETIQUETA_TERMINACION, ETIQUETA_TIPO_MODULO, resumenDetalle, TIPOS_MODULO, type AcabadoModulo, type TipoModulo } from "./formato";
 
 export type Clave = "catalogo" | "modelo" | "terminacion" | "tipo" | "pedido";
 export type Granularidad = "dia" | "semana" | "mes" | "total";
@@ -114,10 +114,18 @@ export function agrupar(filas: IndicadorControl[], o: Opciones): { filas: FilaAg
 
 // ---------- Panel de indicadores (diseño.md §23.14) ----------
 
-export const ACABADOS = ["Melamina", "PVC", "Vidrio", "Sin acabado"] as const;
+export const ACABADOS = [...ACABADOS_MODULO.map((a) => ETIQUETA_ACABADO_MODULO[a]), "Sin acabado"] as const;
 export type Acabado = (typeof ACABADOS)[number];
 /** Colores fijos por acabado: no cambian al filtrar. */
-export const COLOR_ACABADO: Record<Acabado, string> = { Melamina: "#257de0", PVC: "#f47230", Vidrio: "#00b894", "Sin acabado": "#a3a3a3" };
+export const COLOR_ACABADO: Record<Acabado, string> = {
+  Melamina: "#257de0",
+  "Melamina con vidrio": "#7fb6f2",
+  "Termolaminado 3D": "#f47230",
+  "Termolaminado 3D con vidrio": "#9c36b5",
+  "Marco de aluminio": "#be2b3a",
+  "Marco de aluminio con vidrio": "#00b894",
+  "Sin acabado": "#a3a3a3",
+};
 export const acabadoDe = (f: IndicadorControl): Acabado => (f.terminacion ? ETIQUETA_TERMINACION[f.terminacion] : "Sin acabado");
 
 const DIA_MS = 86_400_000;
@@ -273,6 +281,53 @@ export function topConOtros<T extends { nombre: string; cantidad: number }>(item
   return [...orden.slice(0, n), { nombre: "Otros", cantidad: orden.slice(n).reduce((s, x) => s + x.cantidad, 0) }];
 }
 
+// ---------- Reclamos: detalle de módulos ----------
+
+export const SIN_DETALLE = "Sin detalle";
+export const SIN_MODELO = "Sin modelo";
+export const OTROS = "Otros";
+export const SERIE_RECLAMADOS = "Módulos reclamados";
+export const ORIGEN_RECORTE = "Con pedido de recorte";
+export const ORIGEN_SOLO_HT = "Solo HT";
+/** Grises (sin dato): «Sin detalle» es el de siempre; «Sin modelo» y «Otros» se distinguen entre sí en el gráfico por modelo. */
+export const COLOR_SIN_DETALLE = "#c4c4c4";
+export const COLOR_SIN_MODELO = "#6b6b6b";
+/** Colores fijos por tipo y por acabado de módulo reclamado (validados con la herramienta de paletas). Los mismos colores que el gráfico de módulos controlados. */
+export const COLOR_TIPO_RECLAMO: Record<TipoModulo, string> = { ALACENA: "#8e5bd6", BAJO: "#c79100", COLUMNA: "#d6336c", PLACA: "#0f9bb0", PLACARD: "#6b8e23", OTRO: "#3b5bdb" };
+export const COLOR_ACABADO_RECLAMO = Object.fromEntries(ACABADOS_MODULO.map((a) => [a, COLOR_ACABADO[ETIQUETA_ACABADO_MODULO[a]]])) as Record<AcabadoModulo, string>;
+export const COLOR_ORIGEN: Record<string, string> = { [ORIGEN_RECORTE]: "#a61e4d", [ORIGEN_SOLO_HT]: "#099268" };
+const COLOR_EXTRA: Record<string, string> = { [SIN_DETALLE]: COLOR_SIN_DETALLE, [SIN_MODELO]: COLOR_SIN_MODELO, [OTROS]: COLOR_OTROS };
+
+export type SegReclamo = "total" | "tipo" | "acabado" | "modelo" | "origen";
+
+export const modulosReclamados = (reclamos: ReclamoIndicador[]) => reclamos.reduce((s, r) => s + r.modulos, 0);
+export const reclamosConRecorte = (reclamos: ReclamoIndicador[]) => reclamos.filter((r) => r.pedido_recorte).length;
+/** Módulos reclamados cada 100 módulos controlados; null si no se controló ninguno. */
+export const tasaReclamo = (reclamados: number, controlados: number): number | null => (controlados > 0 ? (reclamados / controlados) * 100 : null);
+
+/** Módulos reclamados por día (o semana), en total o partidos por tipo, acabado, modelo u origen. Los reclamos viejos, sin detalle, van a «Sin detalle». */
+/** Con `por = "modelo"`, los colores y los modelos principales son los mismos que en `seriesModelo(controles)` (controles del período sin filtros); los demás van a «Otros». */
+export function reclamosSegmentados(reclamos: ReclamoIndicador[], controles: IndicadorControl[], desde: string, hasta: string, por: SegReclamo): { barras: Barra[]; series: SerieSegmento[] } {
+  const seriesMod = por === "modelo" ? seriesModelo(controles).filter((x) => x.id !== OTROS) : [];
+  const principales = seriesMod.map((x) => x.id);
+  let series: SerieSegmento[];
+  if (por === "total") series = [{ id: SERIE_RECLAMADOS, nombre: SERIE_RECLAMADOS, color: "var(--chart-1)" }];
+  else if (por === "tipo") series = TIPOS_MODULO.map((t) => ({ id: ETIQUETA_TIPO_MODULO[t], nombre: ETIQUETA_TIPO_MODULO[t], color: COLOR_TIPO_RECLAMO[t] }));
+  else if (por === "acabado") series = ACABADOS_MODULO.map((a) => ({ id: ETIQUETA_ACABADO_MODULO[a], nombre: ETIQUETA_ACABADO_MODULO[a], color: COLOR_ACABADO_RECLAMO[a] }));
+  else if (por === "origen") series = [ORIGEN_RECORTE, ORIGEN_SOLO_HT].map((id) => ({ id, nombre: id, color: COLOR_ORIGEN[id] }));
+  else series = seriesMod.filter((x) => reclamos.some((r) => r.detalle.some((d) => d.modelo?.trim() === x.id)));
+  const modelo = (m: string | null) => (m?.trim() ? (principales.includes(m.trim()) ? m.trim() : OTROS) : SIN_MODELO);
+  const items = reclamos.flatMap((r) => {
+    if (por === "total") return [{ fecha: r.fecha, serie: SERIE_RECLAMADOS, cantidad: r.modulos }];
+    if (por === "origen") return [{ fecha: r.fecha, serie: r.pedido_recorte ? ORIGEN_RECORTE : ORIGEN_SOLO_HT, cantidad: r.modulos }];
+    if (!r.detalle.length) return [{ fecha: r.fecha, serie: SIN_DETALLE, cantidad: r.modulos }];
+    return r.detalle.map((d) => ({ fecha: r.fecha, serie: por === "tipo" ? ETIQUETA_TIPO_MODULO[d.tipo] : por === "acabado" ? ETIQUETA_ACABADO_MODULO[d.acabado] : modelo(d.modelo), cantidad: d.cantidad }));
+  });
+  // Series grises (sin detalle, sin modelo, otros): solo si hay datos; los colores no dependen del ranking de las demás.
+  for (const extra of [OTROS, SIN_MODELO, SIN_DETALLE]) if (items.some((i) => i.serie === extra)) series.push({ id: extra, nombre: extra, color: COLOR_EXTRA[extra] });
+  return { barras: serieTemporal(items, desde, hasta, series.map((s) => s.id)), series };
+}
+
 /** Máximo «lindo» del eje vertical y sus marcas (de 0 a max, hasta 4 tramos). */
 export function escalaEje(max: number): { max: number; marcas: number[] } {
   const m = Math.max(1, max);
@@ -362,4 +417,34 @@ export function _autoprueba(): void {
   ok(modulosSegmentados(mods, "2026-12-07", "2026-12-07", {}, "acabado").barras[0].valores.Melamina === 50, "segmenta por acabado");
   // Eje.
   ok(escalaEje(0).max === 1 && escalaEje(7).max === 8 && escalaEje(23).max === 30 && escalaEje(100).max === 100 && escalaEje(101).max === 150, "escala del eje");
+
+  // Reclamos con detalle.
+  const rec = (fecha: string, modulos: number, pedido_recorte: string | null, detalle: ReclamoIndicador["detalle"]): ReclamoIndicador => ({ fecha, codigo: "HT-1", modulos, pedido_recorte, detalle });
+  const reclamos = [
+    rec("2026-12-07", 3, "26-03204", [{ cantidad: 2, tipo: "ALACENA", acabado: "MELAMINA", modelo: "URBAN" }, { cantidad: 1, tipo: "BAJO", acabado: "PVC", modelo: null }]),
+    rec("2026-12-07", 4, null, []),
+    rec("2026-12-09", 1, null, [{ cantidad: 1, tipo: "BAJO", acabado: "ALUMINIO", modelo: "CIRO" }]),
+  ];
+  const ctl: IndicadorControl[] = [{ ...base, fecha: "2026-12-07", modelo: "CIRO", cantidad: 20 }, { ...base, fecha: "2026-12-07", modelo: "URBAN", cantidad: 10 }];
+  const rt = reclamosSegmentados(reclamos, ctl, "2026-12-07", "2026-12-09", "total");
+  ok(rt.barras.map((b) => b.total).join() === "7,0,1" && rt.series.length === 1, "reclamos por día con ceros");
+  const rtipo = reclamosSegmentados(reclamos, ctl, "2026-12-07", "2026-12-09", "tipo");
+  ok(rtipo.barras[0].valores.Alacena === 2 && rtipo.barras[0].valores.Bajo === 1 && rtipo.barras[0].valores[SIN_DETALLE] === 4 && rtipo.barras[0].total === 7 && rtipo.series.length === 7, "por tipo: viejos en «Sin detalle»");
+  ok(rtipo.series[0].color === COLOR_TIPO_RECLAMO.ALACENA && rtipo.series[6].color === COLOR_SIN_DETALLE, "color fijo por tipo");
+  const rac = reclamosSegmentados(reclamos, ctl, "2026-12-07", "2026-12-09", "acabado");
+  ok(rac.barras[2].valores["Marco de aluminio"] === 1 && rac.barras[0].valores["Termolaminado 3D"] === 1 && rac.series[2].color === COLOR_ACABADO["Termolaminado 3D"], "por acabado (mismos colores que en los controles)");
+  ok(acabadoDe({ terminacion: "VIDRIO" } as IndicadorControl) === "Marco de aluminio con vidrio" && acabadoDe({ terminacion: "PVC_VIDRIO" } as IndicadorControl) === "Termolaminado 3D con vidrio", "acabado de controles: valor viejo VIDRIO y con vidrio");
+  const rmo = reclamosSegmentados(reclamos, ctl, "2026-12-07", "2026-12-09", "modelo");
+  ok(rmo.barras[0].valores.URBAN === 2 && rmo.barras[0].valores[SIN_MODELO] === 1 && rmo.barras[0].valores[SIN_DETALLE] === 4 && rmo.series.map((x) => x.id).join() === "CIRO,URBAN,Sin modelo,Sin detalle", "por modelo: sin modelo y sin detalle aparte");
+  const sm = seriesModelo(ctl);
+  ok(rmo.series.find((x) => x.id === "URBAN")?.color === sm.find((x) => x.id === "URBAN")?.color && rmo.series[1].color !== PALETA_MODELO[0], "reclamos: mismo color de modelo que el gráfico de módulos (ranking de los controles, no de los reclamos)");
+  const rm10 = reclamosSegmentados(Array.from({ length: 7 }, (_, i) => rec("2026-12-07", 1, null, [{ cantidad: 10 - i, tipo: "BAJO", acabado: "MELAMINA_VIDRIO", modelo: `M${i}` }])), Array.from({ length: 7 }, (_, i) => ({ ...base, fecha: "2026-12-07", modelo: `M${i}`, cantidad: 10 - i })), "2026-12-07", "2026-12-07", "modelo");
+  ok(rm10.series.length === 6 && rm10.series[5].id === OTROS && rm10.series[5].color === COLOR_OTROS && rm10.barras[0].valores.Otros === 9 && rm10.barras[0].total === 49, "modelos: 5 principales + Otros");
+  const ror = reclamosSegmentados(reclamos, ctl, "2026-12-07", "2026-12-09", "origen");
+  ok(ror.barras[0].valores[ORIGEN_RECORTE] === 3 && ror.barras[0].valores[ORIGEN_SOLO_HT] === 4 && ror.barras[2].valores[ORIGEN_SOLO_HT] === 1, "origen: con recorte contra solo HT");
+  ok(modulosReclamados(reclamos) === 8 && reclamosConRecorte(reclamos) === 1, "totales de reclamos");
+  ok(tasaReclamo(5, 200) === 2.5 && tasaReclamo(0, 100) === 0 && tasaReclamo(3, 0) === null, "tasa cada 100 módulos controlados");
+  ok(!Object.values(COLOR_ACABADO_RECLAMO).some((c) => Object.values(COLOR_TIPO_RECLAMO).includes(c)), "colores de tipo distintos a los de acabado");
+  ok(!Object.values(COLOR_ORIGEN).some((c) => [...Object.values(COLOR_TIPO_RECLAMO), ...Object.values(COLOR_ACABADO_RECLAMO), ...PALETA_MODELO].includes(c)), "colores de origen distintos a los de tipo, acabado y modelo");
+  ok(resumenDetalle([{ cantidad: 2, tipo: "ALACENA", acabado: "MELAMINA" }, { cantidad: 1, tipo: "BAJO", acabado: "PVC" }, { cantidad: 3, tipo: "ALACENA", acabado: "MELAMINA" }]) === "5 Alacena Melamina · 1 Bajo Termolaminado 3D" && resumenDetalle([]) === "Sin detalle", "resumen del detalle");
 }

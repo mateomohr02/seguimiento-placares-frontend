@@ -8,9 +8,9 @@ import { ColumnFilter } from "@/components/column-filter";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
   ACABADOS, agrupar, CLAVES, cruzaAnio, COLOR_ACABADO, DESCANSO_FIN_MIN, DESCANSO_INICIO_MIN, diasTrabajados, ETIQUETA_CLAVE, filasModulos, formatoDiaCorto, formatoHoras, formatoRango, HORAS_POR_DIA, JORNADA_FIN_MIN,
-  JORNADA_INICIO_MIN, modulosSegmentados, opcionesDe, pasaFiltros, pedidosPorDia, periodoAnterior, seriesModelo, soloActivas, variacion, type Barra, type Clave,
+  JORNADA_INICIO_MIN, modulosReclamados, modulosSegmentados, opcionesDe, pasaFiltros, pedidosPorDia, periodoAnterior, reclamosConRecorte, reclamosSegmentados, seriesModelo, soloActivas, tasaReclamo, variacion, type Barra, type Clave, type SegReclamo,
 } from "../lib/indicadores";
-import { formatoHora, plural } from "../lib/formato";
+import { formatoHora, plural, resumenDetalle } from "../lib/formato";
 import type { IndicadoresDTO } from "../types/calidad.types";
 import { GraficoBarras } from "./grafico-barras";
 import { TablaDetallada } from "./tabla-detallada";
@@ -95,6 +95,9 @@ interface Metricas {
   horas: number;
   reclamos: number;
   reclamosModulos: number;
+  reclamosRecorte: number;
+  /** Módulos reclamados cada 100 módulos controlados (controlados de la planta, sin filtros ni accesorios); null si no hubo controles. */
+  tasa: number | null;
   noCargado: number | null;
   accesorios: number;
   pedidosFinLinea: number;
@@ -116,7 +119,9 @@ function metricas(d: IndicadoresDTO, o: { filtros: Partial<Record<Clave, Set<str
     porHora: horas ? modulos / horas : null,
     horas,
     reclamos: d.reclamos.length,
-    reclamosModulos: d.reclamos.reduce((s, r) => s + r.modulos, 0),
+    reclamosModulos: modulosReclamados(d.reclamos),
+    reclamosRecorte: reclamosConRecorte(d.reclamos),
+    tasa: tasaReclamo(modulosReclamados(d.reclamos), filasModulos(d.controles, {}).reduce((s, f) => s + f.cantidad, 0)),
     noCargado: modulos ? (noCargado / modulos) * 100 : null,
     accesorios: d.controles.filter((f) => f.es_accesorio && pasaFiltros(f, o.filtros)).reduce((s, f) => s + f.cantidad, 0),
     pedidosFinLinea: new Set(filas.map((f) => f.pedido_codigo)).size,
@@ -166,6 +171,7 @@ export function IndicadoresCalidad({ datos, anterior }: { datos: IndicadoresDTO;
   const [filtros, setFiltros] = useState<Partial<Record<Clave, Set<string> | null>>>({});
   const [incluirAccesorios, setIncluirAccesorios] = useState(false);
   const [segmento, setSegmento] = useState<"modelo" | "acabado">("modelo");
+  const [segReclamo, setSegReclamo] = useState<SegReclamo>("total");
 
   const filtrosActivos = useMemo(() => Object.fromEntries(Object.entries(filtros).filter(([, v]) => v)) as Partial<Record<Clave, Set<string>>>, [filtros]);
   const opciones = useMemo(() => Object.fromEntries(CLAVES.map((c) => [c, opcionesDe(datos.controles, c)])) as Record<Clave, string[]>, [datos.controles]);
@@ -201,7 +207,8 @@ export function IndicadoresCalidad({ datos, anterior }: { datos: IndicadoresDTO;
   const barrasPedidos = useMemo(() => pedidosPorDia(pedidosTerminados.map((p) => p.fecha), datos.desde, datos.hasta), [pedidosTerminados, datos.desde, datos.hasta]);
   const semanal = barrasModulos[0]?.titulo.startsWith("Semana") ?? false;
   const unidadTiempo = semanal ? "semana" : "día";
-  const reclamosModulos = datos.reclamos.reduce((s, r) => s + r.modulos, 0);
+  const reclamosModulos = modulosReclamados(datos.reclamos);
+  const { barras: barrasReclamos, series: seriesReclamos } = useMemo(() => reclamosSegmentados(datos.reclamos, datos.controles, datos.desde, datos.hasta, segReclamo), [datos, segReclamo]);
   const hayFiltros = Object.keys(filtrosActivos).length > 0;
 
   // Comparación de cada tarjeta contra el período anterior (null = no hay datos para comparar).
@@ -276,6 +283,15 @@ export function IndicadoresCalidad({ datos, anterior }: { datos: IndicadoresDTO;
               return previo && c.anterior !== undefined && !c.indefinido ? { ...c, anterior: `${previo.reclamos} (${plural(previo.reclamosModulos, "módulo", "módulos")})` } : c;
             })()}
           />
+          <Tarjeta titulo="Módulos reclamados" formula="Suma de los módulos de los reclamos con fecha dentro del período" valor={String(actual.reclamosModulos)} sentido="baja" cmp={comparar((m) => m.reclamosModulos, entero)} />
+          <Tarjeta
+            titulo="Tasa de reclamo"
+            formula="Módulos reclamados cada 100 módulos controlados (módulos reclamados ÷ módulos controlados × 100; sin filtros)"
+            valor={actual.tasa === null ? "—" : nf2.format(actual.tasa)}
+            sentido="baja"
+            cmp={comparar((m) => m.tasa, (n) => nf2.format(n))}
+          />
+          <Tarjeta titulo="Reclamos con pedido de recorte" formula="Reclamos en los que hubo que volver a cortar piezas (tienen pedido de recorte en TeoWin)" valor={String(actual.reclamosRecorte)} nota={`${actual.reclamos - actual.reclamosRecorte} solo con código HT`} sentido="baja" cmp={comparar((m) => m.reclamosRecorte, entero)} />
           <Tarjeta titulo="Módulos de pedidos no cargados" formula="Módulos de pedidos que no están cargados en la app ÷ módulos controlados" valor={actual.noCargado === null ? "—" : `${nf.format(actual.noCargado)} %`} sentido="baja" cmp={comparar((m) => m.noCargado, (n) => `${nf.format(n)} %`, true)} />
         </div>
         <p className="text-xs text-muted-foreground">
@@ -312,6 +328,36 @@ export function IndicadoresCalidad({ datos, anterior }: { datos: IndicadoresDTO;
         <p className="text-sm text-muted-foreground">Pedidos que Calidad dio por terminados cada {unidadTiempo}.</p>
         <Conviene sentido="sube" />
         <GraficoBarras barras={soloActivas(barrasPedidos)} series={SERIE_PEDIDOS} unidad="pedidos" ariaLabel={resumen(`Pedidos terminados por ${unidadTiempo}`, barrasPedidos, datos.desde, datos.hasta, "pedidos")} />
+      </section>
+
+      <section aria-label="Módulos reclamados" className="flex flex-col gap-2 rounded-lg border p-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex flex-col gap-1">
+            <h2 className="text-lg font-semibold">Módulos reclamados por {unidadTiempo}</h2>
+            <p className="text-sm text-muted-foreground">
+              Módulos de los reclamos de cada {unidadTiempo}
+              {segReclamo === "total" ? "" : `, partidos por ${segReclamo === "origen" ? "origen (con pedido de recorte o solo con código HT)" : segReclamo === "modelo" ? "modelo (los 5 principales y «Otros»)" : segReclamo}`}. Los reclamos cargados antes del detalle figuran como «Sin detalle». Los reclamos no se filtran por catálogo, modelo ni acabado.
+            </p>
+            <Conviene sentido="baja" />
+            <p className="text-xs text-muted-foreground">
+              Período anterior: <span className="font-medium tabular-nums text-foreground">{previo && hayAnterior ? previo.reclamosModulos : "—"}</span> módulos reclamados (la variación está en la tarjeta «Módulos reclamados»).
+            </p>
+          </div>
+          <div role="group" aria-label="Partir reclamos por" className="flex flex-wrap gap-2">
+            {(["total", "tipo", "acabado", "modelo", "origen"] as const).map((v) => (
+              <button
+                key={v}
+                type="button"
+                aria-pressed={segReclamo === v}
+                onClick={() => setSegReclamo(v)}
+                className={cn("h-11 rounded-full border px-5 text-sm font-medium", segReclamo === v ? "border-primary bg-primary text-primary-foreground" : "bg-background hover:bg-muted")}
+              >
+                {v === "total" ? "Total" : `Por ${v}`}
+              </button>
+            ))}
+          </div>
+        </div>
+        <GraficoBarras barras={soloActivas(barrasReclamos)} series={seriesReclamos} unidad="módulos reclamados" ariaLabel={resumen(`Módulos reclamados por ${unidadTiempo}, ${segReclamo === "total" ? "en total" : `según ${segReclamo}`}`, barrasReclamos, datos.desde, datos.hasta, "módulos reclamados")} />
       </section>
 
       <div className="grid gap-4 lg:grid-cols-3">
@@ -372,13 +418,14 @@ export function IndicadoresCalidad({ datos, anterior }: { datos: IndicadoresDTO;
                 <TableRow>
                   <TableHead>Fecha</TableHead>
                   <TableHead>Reclamo</TableHead>
+                  <TableHead>Pedido de recorte</TableHead>
                   <TableHead className="text-right">Módulos</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {datos.reclamos.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={3} className="py-6 text-center text-muted-foreground">
+                    <TableCell colSpan={4} className="py-6 text-center text-muted-foreground">
                       Ningún reclamo en este período.
                     </TableCell>
                   </TableRow>
@@ -386,7 +433,11 @@ export function IndicadoresCalidad({ datos, anterior }: { datos: IndicadoresDTO;
                 {datos.reclamos.map((r) => (
                   <TableRow key={`${r.fecha}-${r.codigo}`}>
                     <TableCell>{formatoDiaCorto(r.fecha, conAnio)}</TableCell>
-                    <TableCell className="font-medium">{r.codigo}</TableCell>
+                    <TableCell className="font-medium">
+                      {r.codigo}
+                      <span className="block text-xs font-normal text-muted-foreground">{resumenDetalle(r.detalle)}</span>
+                    </TableCell>
+                    <TableCell>{r.pedido_recorte ?? "—"}</TableCell>
                     <TableCell className="text-right tabular-nums">{r.modulos}</TableCell>
                   </TableRow>
                 ))}
