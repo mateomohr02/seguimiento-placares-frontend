@@ -4,8 +4,7 @@ import { useMemo, useState } from "react";
 import { ArrowLeftIcon, ArrowRightIcon } from "lucide-react";
 import { cn } from "cn";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { fechaCorta } from "@/modules/planilla/lib/estaciones";
-import { agrupar, CLAVES, ETIQUETA_CLAVE, type Clave } from "../lib/indicadores";
+import { agrupar, CLAVES, ETIQUETA_CLAVE, formatoRango, type Clave } from "../lib/indicadores";
 import type { IndicadorControl } from "../types/calidad.types";
 
 // Tabla detallada y agrupable (diseño.md §23.7), plegada dentro del panel. Los filtros vienen del panel.
@@ -41,7 +40,7 @@ export function TablaDetallada({ controles, desde, hasta, filtros, incluirAcceso
             Hasta
             <input type="date" className="h-11 rounded-lg border bg-background px-3" min={rango.desde} max={hasta} value={rango.hasta} onChange={(e) => e.target.value && setRango((r) => ({ ...r, hasta: e.target.value }))} />
           </label>
-          <p className="pb-3 text-xs text-muted-foreground">Dentro del período de arriba ({fechaCorta(desde)} al {fechaCorta(hasta)}).</p>
+          <p className="pb-3 text-xs text-muted-foreground">Dentro del período de arriba ({formatoRango(desde, hasta)}).</p>
         </fieldset>
 
         <div className="flex flex-col gap-1.5">

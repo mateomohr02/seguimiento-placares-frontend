@@ -6,7 +6,9 @@ export interface Serie {
   color: string;
 }
 
-const MAX_ETIQUETAS = 12;
+// En 360 px caben unas 6 etiquetas «11 nov.»; con año («9 dic. 2025») son más largas y caben 4.
+const MAX_ETIQUETAS = 6;
+const MAX_ETIQUETAS_CON_ANIO = 4;
 const MAX_BARRAS_CON_TOTAL = 31;
 
 // Barras verticales apiladas, hechas a mano (sin librerías). Un solo eje; tooltip con el desglose al pasar el mouse o con foco de teclado.
@@ -14,22 +16,30 @@ export function GraficoBarras({ barras, series, ariaLabel, unidad }: { barras: B
   const n = barras.length;
   const total = barras.reduce((s, b) => s + b.total, 0);
   const eje = escalaEje(Math.max(0, ...barras.map((b) => b.total)));
-  const cadaCuanto = Math.ceil(n / MAX_ETIQUETAS);
+  const cadaCuanto = Math.ceil(n / ((barras[0]?.etiqueta.length ?? 0) > 8 ? MAX_ETIQUETAS_CON_ANIO : MAX_ETIQUETAS));
   const conTotal = n <= MAX_BARRAS_CON_TOTAL;
   const pct = (v: number) => `${(v / eje.max) * 100}%`;
   const activas = barras.filter((b) => b.total > 0);
+  // «50 módulos = 20 Urban + 20 Ciro + 10 London»
+  const ecuacion = (total: number, partes: { nombre: string; v: number }[]) => `${total} ${unidad} = ${partes.filter((p) => p.v > 0).map((p) => `${p.v} ${p.nombre}`).join(" + ")}`;
+  const totalesSerie = series.map((s) => ({ nombre: s.nombre, v: barras.reduce((a, b) => a + (b.valores[s.id] ?? 0), 0) }));
 
   return (
     <div className="flex flex-col gap-3">
-      <ul aria-label="Referencias" className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
-        {series.map((s) => (
-          <li key={s.id} className="inline-flex items-center gap-2">
-            <span aria-hidden className="size-3 rounded-sm" style={{ background: s.color }} />
-            <span>{s.nombre}</span>
-            <span className="tabular-nums text-muted-foreground">{barras.reduce((a, b) => a + (b.valores[s.id] ?? 0), 0)}</span>
-          </li>
-        ))}
-      </ul>
+      {series.length > 1 && (
+        <>
+          <ul aria-label="Referencias" className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
+            {series.map((s, i) => (
+              <li key={s.id} className="inline-flex items-center gap-2">
+                <span aria-hidden className="size-3 rounded-sm" style={{ background: s.color }} />
+                <span>{s.nombre}</span>
+                <span className="tabular-nums text-muted-foreground">{totalesSerie[i].v}</span>
+              </li>
+            ))}
+          </ul>
+          {total > 0 && <p className="text-sm font-medium tabular-nums">En el período: {ecuacion(total, totalesSerie)}</p>}
+        </>
+      )}
 
       {total === 0 ? (
         <p className="rounded-lg border border-dashed py-10 text-center text-sm text-muted-foreground">No hay {unidad} en este período con esos filtros.</p>
@@ -79,7 +89,7 @@ export function GraficoBarras({ barras, series, ariaLabel, unidad }: { barras: B
                         <div role="presentation" className={`pointer-events-none absolute top-0 z-10 hidden w-max min-w-44 rounded-lg border bg-popover p-2 text-xs text-popover-foreground shadow-md group-hover:block group-focus-visible:block ${lado}`}>
                           <p className="font-semibold">{b.titulo}</p>
                           {b.total === 0 ? (
-                            <p className="text-muted-foreground">Sin actividad</p>
+                            <p className="text-muted-foreground">Sin producción</p>
                           ) : (
                             <>
                               {series.length > 1 &&
@@ -93,6 +103,7 @@ export function GraficoBarras({ barras, series, ariaLabel, unidad }: { barras: B
                               <p className="mt-0.5 font-medium">
                                 Total: <span className="tabular-nums">{b.total}</span> {unidad}
                               </p>
+                              {series.length > 1 && <p className="tabular-nums text-muted-foreground">{ecuacion(b.total, desglose.map((s) => ({ nombre: s.nombre, v: b.valores[s.id] })))}</p>}
                             </>
                           )}
                         </div>
@@ -112,6 +123,8 @@ export function GraficoBarras({ barras, series, ariaLabel, unidad }: { barras: B
           </div>
         </div>
       )}
+
+      {total > 0 && <p className="text-xs text-muted-foreground">Se muestran solo los períodos con producción.</p>}
 
       {total > 0 && (
         <details className="text-sm">
@@ -136,7 +149,6 @@ export function GraficoBarras({ barras, series, ariaLabel, unidad }: { barras: B
               </tbody>
             </table>
           </div>
-          <p className="mt-1 text-xs text-muted-foreground">Solo se listan los períodos con actividad.</p>
         </details>
       )}
     </div>

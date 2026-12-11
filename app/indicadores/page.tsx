@@ -8,7 +8,7 @@ import { hoyLocal } from "@/modules/planilla/lib/estaciones";
 import { FiltrosFecha, rangoPorDefecto } from "@/modules/planilla/components/filtros-fecha";
 import { PestanasIndicadores } from "@/components/pestanas-indicadores";
 import { IndicadoresCalidad } from "@/modules/calidad/components/indicadores-calidad";
-import { atajosFecha } from "@/modules/calidad/lib/indicadores";
+import { atajosFecha, periodoAnterior } from "@/modules/calidad/lib/indicadores";
 import type { IndicadoresDTO } from "@/modules/calidad/types/calidad.types";
 
 // Vista única de indicadores (por defecto, Calidad: lo terminado); las demás estaciones, en las pestañas.
@@ -23,9 +23,18 @@ export default async function IndicadoresPage({ searchParams }: { searchParams: 
   const hoy = hoyLocal();
   const { desde, hasta } = rangoPorDefecto(hoy, f.desde, f.hasta);
   let datos: IndicadoresDTO | null = null;
+  let anterior: IndicadoresDTO | null = null;
   let error: string | null = null;
   try {
-    datos = await apiFetch<IndicadoresDTO>(`/calidad/indicadores?desde=${desde}&hasta=${hasta}`);
+    // Las dos llamadas en paralelo; el período anterior es de igual duración. Si falla solo esa, se muestra sin comparar (anterior = null).
+    const pa = periodoAnterior(desde, hasta);
+    [datos, anterior] = await Promise.all([
+      apiFetch<IndicadoresDTO>(`/calidad/indicadores?desde=${desde}&hasta=${hasta}`),
+      apiFetch<IndicadoresDTO>(`/calidad/indicadores?desde=${pa.desde}&hasta=${pa.hasta}`).catch((e) => {
+        if (e instanceof ApiError) return null;
+        throw e;
+      }),
+    ]);
   } catch (e) {
     if (e instanceof ApiError && e.status === 400) error = e.message; // rango inválido o de más de 400 días
     else throw e;
@@ -55,7 +64,7 @@ export default async function IndicadoresPage({ searchParams }: { searchParams: 
       </nav>
       <FiltrosFecha action="/indicadores" desde={desde} hasta={hasta} />
       {error && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">{error}</p>}
-      {datos && <IndicadoresCalidad key={`${desde}-${hasta}`} datos={datos} />}
+      {datos && <IndicadoresCalidad key={`${desde}-${hasta}`} datos={datos} anterior={anterior} />}
     </main>
   );
 }

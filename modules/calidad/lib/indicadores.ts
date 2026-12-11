@@ -58,12 +58,26 @@ export function periodoDe(fecha: string, g: Granularidad): string | null {
   return iso(d);
 }
 
-/** Texto del período para mostrar: «09/12/2026», «Semana del 07/12/2026», «12/2026». */
-export function etiquetaPeriodo(p: string, g: Granularidad): string {
-  if (g === "mes") return `${p.slice(5, 7)}/${p.slice(0, 4)}`;
-  const [y, m, d] = p.split("-");
-  const f = `${d}/${m}/${y}`;
-  return g === "semana" ? `Semana del ${f}` : f;
+const MESES_CORTOS = ["ene.", "feb.", "mar.", "abr.", "may.", "jun.", "jul.", "ago.", "sept.", "oct.", "nov.", "dic."];
+const mesCorto = (f: string) => MESES_CORTOS[Number(f.slice(5, 7)) - 1];
+/** «2026-11-11» → «11 nov.». Se arma a mano (sin `Date` local) para no desfasar el día por zona horaria. */
+/** Con `conAnio` agrega el año: «9 dic. 2025» (para períodos que cruzan de año). */
+export const formatoDiaCorto = (f: string, conAnio = false) => `${Number(f.slice(8, 10))} ${mesCorto(f)}${conAnio ? ` ${f.slice(0, 4)}` : ""}`;
+/** ¿El rango cruza de año? Entonces las fechas llevan año. */
+export const cruzaAnio = (desde: string, hasta: string) => desde.slice(0, 4) !== hasta.slice(0, 4);
+
+/** Rango en palabras: «1 al 15 de dic. 2026», «28 nov. al 5 dic. 2026», «11 dic. 2026». */
+export function formatoRango(desde: string, hasta: string): string {
+  if (desde === hasta) return `${formatoDiaCorto(desde)} ${desde.slice(0, 4)}`;
+  if (desde.slice(0, 7) === hasta.slice(0, 7)) return `${Number(desde.slice(8, 10))} al ${Number(hasta.slice(8, 10))} de ${mesCorto(hasta)} ${hasta.slice(0, 4)}`;
+  if (desde.slice(0, 4) === hasta.slice(0, 4)) return `${formatoDiaCorto(desde)} al ${formatoDiaCorto(hasta)} ${hasta.slice(0, 4)}`;
+  return `${formatoDiaCorto(desde)} ${desde.slice(0, 4)} al ${formatoDiaCorto(hasta)} ${hasta.slice(0, 4)}`;
+}
+
+/** Texto del período para mostrar: «9 dic.», «Semana del 7 dic.», «dic. 2026». */
+export function etiquetaPeriodo(p: string, g: Granularidad, conAnio = false): string {
+  if (g === "mes") return `${mesCorto(`${p}-01`)} ${p.slice(0, 4)}`;
+  return g === "semana" ? `Semana del ${formatoDiaCorto(p, conAnio)}` : formatoDiaCorto(p, conAnio);
 }
 
 /** Valores distintos de una clave (para armar los filtros), ordenados. */
@@ -139,7 +153,7 @@ export function atajosFecha(hoy: string): Atajo[] {
 export interface Barra {
   /** Clave ordenable: el día, o el lunes de la semana. */
   clave: string;
-  /** Etiqueta corta del eje: «09/12». */
+  /** Etiqueta corta del eje: «9 dic.». */
   etiqueta: string;
   /** Texto completo para tooltip y tabla. */
   titulo: string;
@@ -149,12 +163,12 @@ export interface Barra {
 
 /** Barras vacías (valores en cero) de desde a hasta: una por día, o una por semana si el rango supera 62 días. */
 function barrasVacias(desde: string, hasta: string, ids: readonly string[]): { barras: Map<string, Barra>; semanal: boolean } {
+  const anio = cruzaAnio(desde, hasta);
   const semanal = desde <= hasta && diasEntre(desde, hasta) > LIMITE_DIAS_SEMANAL;
   const barras = new Map<string, Barra>();
-  const corta = (f: string) => `${f.slice(8, 10)}/${f.slice(5, 7)}`;
   if (desde > hasta) return { barras, semanal };
   for (let c = semanal ? (periodoDe(desde, "semana") as string) : desde; c <= hasta; c = sumarDias(c, semanal ? 7 : 1)) {
-    barras.set(c, { clave: c, etiqueta: corta(c), titulo: etiquetaPeriodo(c, semanal ? "semana" : "dia"), valores: Object.fromEntries(ids.map((i) => [i, 0])), total: 0 });
+    barras.set(c, { clave: c, etiqueta: formatoDiaCorto(c, anio), titulo: etiquetaPeriodo(c, semanal ? "semana" : "dia", anio), valores: Object.fromEntries(ids.map((i) => [i, 0])), total: 0 });
   }
   return { barras, semanal };
 }
@@ -185,6 +199,71 @@ export const pedidosPorDia = (fechas: string[], desde: string, hasta: string): B
 export function promedioPorDiaActivo(barras: { total: number }[]): number {
   const activos = barras.filter((b) => b.total > 0);
   return activos.length ? activos.reduce((s, b) => s + b.total, 0) / activos.length : 0;
+}
+
+// ---------- Rediseño v2: períodos, días trabajados, horas productivas ----------
+
+/** Jornada: lunes a viernes de 6:00 a 16:00, con descanso de 11:30 a 12:10 (en minutos desde las 0:00). */
+export const JORNADA_INICIO_MIN = 6 * 60;
+export const JORNADA_FIN_MIN = 16 * 60;
+export const DESCANSO_INICIO_MIN = 11 * 60 + 30;
+export const DESCANSO_FIN_MIN = 12 * 60 + 10;
+/** Horas productivas por día trabajado: 9 h 20 min = 9,333… h. */
+export const HORAS_POR_DIA = (JORNADA_FIN_MIN - JORNADA_INICIO_MIN - (DESCANSO_FIN_MIN - DESCANSO_INICIO_MIN)) / 60;
+
+/** «9 h 20 min» a partir de horas decimales. */
+export function formatoHoras(h: number): string {
+  const min = Math.round(h * 60);
+  return `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60} min` : ""}`;
+}
+
+/** Período anterior de igual duración, justo antes de `desde` (1–15 dic → 16–30 nov). */
+export function periodoAnterior(desde: string, hasta: string): { desde: string; hasta: string } {
+  const n = diasEntre(desde, hasta);
+  const fin = sumarDias(desde, -1);
+  return { desde: sumarDias(fin, -(n - 1)), hasta: fin };
+}
+
+/** Días con producción: fechas distintas con al menos un módulo controlado (hay que pasar las filas ya filtradas). */
+export const diasTrabajados = (filas: IndicadorControl[]): number => new Set(filas.filter((f) => f.cantidad > 0).map((f) => f.fecha)).size;
+
+/** Variación porcentual (actual contra anterior); null si el anterior es 0 (no se puede calcular). */
+export const variacion = (actual: number, anterior: number): number | null => (anterior === 0 ? null : ((actual - anterior) / anterior) * 100);
+
+/** Filas que cuentan como módulos con los filtros del panel. */
+export const filasModulos = (filas: IndicadorControl[], o: Pick<Opciones, "filtros" | "incluirAccesorios">) => filas.filter((f) => (!f.es_accesorio || o.incluirAccesorios) && pasaFiltros(f, o.filtros));
+
+/** Quita las barras sin actividad (días sin producción). */
+export const soloActivas = (barras: Barra[]) => barras.filter((b) => b.total > 0);
+
+export interface SerieSegmento {
+  id: string;
+  nombre: string;
+  color: string;
+}
+/** Colores fijos para los modelos principales (por orden de cantidad); validados con la herramienta de paletas y distintos de los de acabado. «Otros» siempre gris. */
+export const PALETA_MODELO = ["#8e5bd6", "#c79100", "#d6336c", "#0f9bb0", "#6b8e23"];
+export const COLOR_OTROS = "#a3a3a3";
+export const MAX_MODELOS = PALETA_MODELO.length;
+
+/** Series por modelo: ranking y colores sobre TODOS los controles no accesorios del período, sin filtros (un filtro no repinta a nadie). Los principales y «Otros» si sobran. */
+export function seriesModelo(filas: IndicadorControl[]): SerieSegmento[] {
+  const cant = new Map<string, number>();
+  for (const f of filas) if (!f.es_accesorio) cant.set(valorDe(f, "modelo"), (cant.get(valorDe(f, "modelo")) ?? 0) + f.cantidad);
+  return topConOtros([...cant].map(([nombre, cantidad]) => ({ nombre, cantidad })), MAX_MODELOS).map((x, i) => ({ id: x.nombre, nombre: x.nombre, color: x.nombre === "Otros" ? COLOR_OTROS : PALETA_MODELO[i] }));
+}
+
+export const SERIES_ACABADO: SerieSegmento[] = ACABADOS.map((a) => ({ id: a, nombre: a, color: COLOR_ACABADO[a] }));
+
+/** Módulos por día (o semana) segmentados por modelo o por acabado. Con modelo, los que no entran entre los principales (del período entero, sin filtros) van a «Otros». */
+export function modulosSegmentados(filas: IndicadorControl[], desde: string, hasta: string, o: Pick<Opciones, "filtros" | "incluirAccesorios">, por: "modelo" | "acabado"): { barras: Barra[]; series: SerieSegmento[] } {
+  const f = filasModulos(filas, o);
+  const series = por === "acabado" ? SERIES_ACABADO : seriesModelo(filas);
+  const ids = new Set(series.map((s) => s.id));
+  const serieDe = (x: IndicadorControl) => (por === "acabado" ? acabadoDe(x) : ids.has(valorDe(x, "modelo")) ? valorDe(x, "modelo") : "Otros");
+  const barras = serieTemporal(f.map((x) => ({ fecha: x.fecha, serie: serieDe(x), cantidad: x.cantidad })), desde, hasta, series.map((s) => s.id));
+  // Con filtros, la leyenda deja afuera las series sin módulos; los colores no cambian.
+  return { barras, series: por === "acabado" ? series : series.filter((s) => barras.some((b) => b.valores[s.id] > 0)) };
 }
 
 /** Los n con más cantidad y el resto sumado en «Otros» (si hay más de n). */
@@ -223,13 +302,13 @@ export function _autoprueba(): void {
     if (!c) throw new Error(`autoprueba: ${m}`);
   };
   ok(sem.total === 4 && sem.filas.length === 2, "semana agrupa lunes 07 y 09 juntos, sin accesorios");
-  ok(sem.filas[0].periodo === "Semana del 07/12/2026" && sem.filas[0].cantidad === 3, "primera semana suma 3");
+  ok(sem.filas[0].periodo === "Semana del 7 dic." && sem.filas[0].cantidad === 3, "primera semana suma 3");
   ok(agrupar(filas, { granularidad: "total", claves: [], filtros: { modelo: new Set(["PURA"]) } }).total === 1, "filtro por modelo");
   ok(agrupar(filas, { granularidad: "mes", claves: [], incluirAccesorios: true }).total === 5, "incluye accesorios");
 
   // Serie por día con ceros y por acabado.
   const dias = modulosPorDia(filas, "2026-12-07", "2026-12-10", {});
-  ok(dias.length === 4 && dias[1].total === 0 && dias[2].valores.Melamina === 2 && dias[0].titulo === "07/12/2026", "serie diaria con ceros");
+  ok(dias.length === 4 && dias[1].total === 0 && dias[2].valores.Melamina === 2 && dias[0].titulo === "7 dic.", "serie diaria con ceros");
   ok(modulosPorDia(filas, "2026-12-07", "2026-12-10", { incluirAccesorios: true })[2].total === 3, "serie incluye accesorios");
   ok(modulosPorDia(filas, "2026-12-07", "2026-12-10", { filtros: { modelo: new Set(["PURA"]) } }).every((b) => b.total === 0), "serie respeta filtros");
   ok(modulosPorDia([{ ...base, fecha: "2026-12-09", terminacion: null }], "2026-12-09", "2026-12-09", {})[0].valores["Sin acabado"] === 1, "sin acabado");
@@ -253,6 +332,34 @@ export function _autoprueba(): void {
   ok(a.ayer.desde === "2026-12-08" && a.mes.desde === "2026-12-01", "ayer y mes");
   ok(a["mes-pasado"].desde === "2026-11-01" && a["mes-pasado"].hasta === "2026-11-30" && a["30"].desde === "2026-11-10", "mes pasado y 30 días");
   ok(atajosFecha("2027-01-03").find((x) => x.id === "mes-pasado")?.desde === "2026-12-01", "mes pasado cruza el año");
+
+  // Rediseño v2: fechas, períodos, días trabajados, horas, variación, segmentación por modelo.
+  ok(formatoDiaCorto("2026-11-11") === "11 nov." && formatoDiaCorto("2026-12-01") === "1 dic.", "formato día corto");
+  ok(formatoRango("2026-12-01", "2026-12-15") === "1 al 15 de dic. 2026" && formatoRango("2026-11-28", "2026-12-05") === "28 nov. al 5 dic. 2026", "rango en palabras");
+  ok(formatoRango("2026-12-28", "2027-01-03") === "28 dic. 2026 al 3 ene. 2027" && formatoRango("2026-12-11", "2026-12-11") === "11 dic. 2026", "rango entre años y de un día");
+  const pa = periodoAnterior("2026-12-01", "2026-12-15");
+  // Año en las etiquetas solo si el rango cruza de año.
+  const cruz = modulosSegmentados([{ ...base, fecha: "2026-12-30" }, { ...base, fecha: "2027-01-02" }], "2026-12-30", "2027-01-02", {}, "acabado").barras;
+  ok(cruz[0].etiqueta === "30 dic. 2026" && cruz[3].titulo === "2 ene. 2027" && formatoDiaCorto("2025-12-09", true) === "9 dic. 2025" && cruzaAnio("2026-12-30", "2027-01-02") && !cruzaAnio("2026-01-01", "2026-12-31"), "año cuando cruza de año");
+  ok(dias[0].etiqueta === "7 dic.", "sin año dentro del mismo año");
+  ok(pa.desde === "2026-11-16" && pa.hasta === "2026-11-30", "período anterior 1–15 dic = 16–30 nov");
+  ok(periodoAnterior("2027-01-01", "2027-01-01").desde === "2026-12-31", "anterior de un día cruza el año");
+  ok(periodoAnterior("2026-03-01", "2026-03-31").desde === "2026-01-29", "anterior de un mes largo");
+  ok(diasTrabajados(filas.filter((f) => !f.es_accesorio)) === 3 && diasTrabajados([]) === 0 && diasTrabajados([{ ...base, fecha: "2026-12-07" }, { ...base, fecha: "2026-12-07" }]) === 1, "días trabajados");
+  ok(Math.abs(HORAS_POR_DIA - 28 / 3) < 1e-9 && formatoHoras(HORAS_POR_DIA) === "9 h 20 min", "9 h 20 min por día");
+  ok(variacion(120, 100) === 20 && variacion(50, 100) === -50 && variacion(5, 0) === null && variacion(0, 0) === null, "variación");
+  ok(soloActivas(dias).length === 2, "sin días vacíos");
+  const mods = [{ ...base, fecha: "2026-12-07", cantidad: 20 }, { ...base, fecha: "2026-12-07", modelo: "CIRO", cantidad: 20 }, { ...base, fecha: "2026-12-07", modelo: "LONDON", cantidad: 10 }];
+  const seg = modulosSegmentados(mods, "2026-12-07", "2026-12-07", {}, "modelo");
+  ok(seg.barras[0].total === 50 && seg.barras[0].valores.URBAN === 20 && seg.barras[0].valores.CIRO === 20 && seg.barras[0].valores.LONDON === 10 && seg.series.length === 3, "50 = 20 + 20 + 10 por modelo");
+  // Un filtro no repinta: el color de URBAN es el mismo con y sin filtro por modelo.
+  const conFiltro = modulosSegmentados(mods, "2026-12-07", "2026-12-07", { filtros: { modelo: new Set(["LONDON"]) } }, "modelo");
+  ok(conFiltro.series.length === 1 && conFiltro.series[0].color === seg.series.find((x) => x.id === "LONDON")?.color, "el filtro no cambia el color del modelo");
+  ok(!PALETA_MODELO.some((c) => Object.values(COLOR_ACABADO).includes(c)), "paleta de modelos distinta a la de acabados");
+  const muchosM = Array.from({ length: 10 }, (_, i) => ({ ...base, fecha: "2026-12-07", modelo: `M${i}`, cantidad: 10 - i }));
+  const seg2 = modulosSegmentados(muchosM, "2026-12-07", "2026-12-07", {}, "modelo");
+  ok(seg2.series.length === 6 && seg2.series[5].nombre === "Otros" && seg2.barras[0].valores.Otros === 15 && seg2.barras[0].total === 55, "modelos: 5 + Otros");
+  ok(modulosSegmentados(mods, "2026-12-07", "2026-12-07", {}, "acabado").barras[0].valores.Melamina === 50, "segmenta por acabado");
   // Eje.
   ok(escalaEje(0).max === 1 && escalaEje(7).max === 8 && escalaEje(23).max === 30 && escalaEje(100).max === 100 && escalaEje(101).max === 150, "escala del eje");
 }
