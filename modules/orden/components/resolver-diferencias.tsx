@@ -44,10 +44,16 @@ function FilaDiferencia({
           <strong className="text-foreground">{item.termo_partida}</strong>
         </p>
       </div>
-      {item.sinPiezas && (
+      {item.oculto3d ? (
         <p className="mt-1 text-sm text-muted-foreground">
-          Sin piezas de corte: la partida lo marca como termolaminado pero TeoWin no lo manda a cortar.
+          Artículo oculto en 3D: TeoWin no lo despieza ni lo manda a cortar.
         </p>
+      ) : (
+        item.sinPiezas && (
+          <p className="mt-1 text-sm text-muted-foreground">
+            Sin piezas de corte: la partida lo marca como termolaminado pero TeoWin no lo manda a cortar.
+          </p>
+        )
       )}
       {pendiente && <p className="mt-1 text-sm font-medium text-destructive">Falta resolver este módulo.</p>}
 

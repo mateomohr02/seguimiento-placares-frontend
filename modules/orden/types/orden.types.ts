@@ -28,6 +28,8 @@ export interface ModuloDiferencia {
   termo_partida: number;
   /** false = hay que resolverlo. */
   coincide?: boolean;
+  /** Artículo oculto en 3D en TeoWin (opcional: un backend viejo no lo manda). */
+  oculto_3d?: boolean;
 }
 
 /** Módulo que la partida dice termolaminado pero TeoWin no manda a cortar (despiece 0). */
@@ -37,6 +39,16 @@ export interface ModuloSinPiezas {
   descripcion: string;
   termo_despiece?: number;
   termo_partida: number;
+  oculto_3d?: boolean;
+}
+
+/** Módulo que es un artículo oculto en 3D: TeoWin no lo despieza ni lo manda a cortar. */
+export interface ModuloOculto3D {
+  pedido: string;
+  modulo_id: number;
+  descripcion: string;
+  /** FAMILIA/ARTICULO. */
+  articulo: string;
 }
 
 export interface PedidoPrevisualizado {
@@ -56,6 +68,7 @@ export interface OrdenPrevisualizada {
   descripcion: string;
   hayDiferencias: boolean;
   pedidos: PedidoPrevisualizado[];
+  modulos_ocultos_3d?: ModuloOculto3D[];
 }
 
 export interface ResolucionTermo {

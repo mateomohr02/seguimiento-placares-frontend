@@ -16,6 +16,7 @@ export interface ItemResolver {
   termo_despiece: number;
   termo_partida: number;
   sinPiezas: boolean;
+  oculto3d: boolean;
 }
 
 /** Elección de quien carga para un módulo. `manual` es el texto tipeado. */
@@ -37,6 +38,7 @@ function deDiferencia(m: ModuloDiferencia): ItemResolver {
     termo_despiece: m.termo_despiece,
     termo_partida: m.termo_partida,
     sinPiezas: false,
+    oculto3d: m.oculto_3d === true,
   };
 }
 
@@ -49,6 +51,7 @@ function deSinPiezas(m: ModuloSinPiezas): ItemResolver {
     termo_despiece: m.termo_despiece ?? 0,
     termo_partida: m.termo_partida,
     sinPiezas: true,
+    oculto3d: m.oculto_3d === true,
   };
 }
 

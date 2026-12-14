@@ -24,6 +24,7 @@ import { previsualizarOrdenAction } from "../actions/previsualizar-orden.action"
 import { armarResoluciones, claveItem, todosLosItems, type Eleccion, type Elecciones } from "../lib/resoluciones";
 import { CreateOrdenSchema } from "../schemas/create-orden.schema";
 import type { OrdenPrevisualizada } from "../types/orden.types";
+import { AvisoModulosOcultos } from "./aviso-modulos-ocultos";
 import { ResolverDiferencias } from "./resolver-diferencias";
 
 type FormInput = z.input<typeof CreateOrdenSchema>;
@@ -129,6 +130,8 @@ export function AgregarOrdenDialog() {
                   : "El despiece coincide con la partida. Se cargan los pedidos, módulos y piezas de la orden."}
               </DialogDescription>
             </DialogHeader>
+
+            <AvisoModulosOcultos modulos={preview.modulos_ocultos_3d ?? []} />
 
             {hayQueResolver ? (
               <ResolverDiferencias preview={preview} elecciones={elecciones} pendientes={pendientes} onElegir={elegir} />
