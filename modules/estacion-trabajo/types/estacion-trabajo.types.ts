@@ -23,6 +23,8 @@ export interface EstacionTrabajo {
   calidad: boolean;
   /** Completa la planilla de Reclamos (Calidad). */
   reclamos: boolean;
+  /** Completa el parte de Armado (diseño.md §24). */
+  armado: boolean;
   /** Planificación asignada a la estación (null = ninguna). Varias estaciones pueden tener la misma. */
   plantilla_planificacion: PlantillaPlanificacion | null;
   usuarios: UsuarioDeEstacion[];
@@ -35,6 +37,7 @@ export interface EstacionTrabajoInput {
   estado_id: string | null;
   calidad: boolean;
   reclamos: boolean;
+  armado: boolean;
   plantilla_planificacion: PlantillaPlanificacion | null;
 }
 

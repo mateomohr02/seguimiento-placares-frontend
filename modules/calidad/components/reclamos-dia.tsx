@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from "react";
 import Link from "next/link";
+import { CambiarEstacion, ENLACE_ENCABEZADO, EncabezadoPlanilla } from "@/components/encabezado-planilla";
 import { useRouter } from "next/navigation";
 import { Input } from "@/components/ui/input";
 import { enc, llamar } from "../lib/cliente";
@@ -24,17 +25,13 @@ export function ReclamosDia({ inicial, estacionId, hoy, puedeElegirEstacion }: {
   return (
     <>
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold">Reclamos — {parte.estacion.nombre}</h1>
-          <p className="text-sm text-muted-foreground">
-            {plural(parte.reclamos.length, "reclamo", "reclamos")} el {fecha.split("-").reverse().join("/")}
-            {fecha !== hoy && " (no es el día de hoy)"}.
-          </p>
-          <p className="flex flex-wrap gap-x-4 text-sm">
-            <Link href={`/calidad/${enc(estacionId)}${fecha !== hoy ? `?fecha=${fecha}` : ""}`} className="underline underline-offset-4">Ver el Parte Diario</Link>
-            {puedeElegirEstacion && <Link href="/calidad/reclamos?elegir=1" className="text-muted-foreground underline underline-offset-4">Cambiar de estación</Link>}
-          </p>
-        </div>
+        <EncabezadoPlanilla
+          titulo={`Reclamos — ${parte.estacion.nombre}`}
+          descripcion={`${plural(parte.reclamos.length, "reclamo", "reclamos")} el ${fecha.split("-").reverse().join("/")}${fecha !== hoy ? " (no es el día de hoy)" : ""}.`}
+        >
+          <Link href={`/calidad/${enc(estacionId)}${fecha !== hoy ? `?fecha=${fecha}` : ""}`} className={ENLACE_ENCABEZADO}>Ver el Parte Diario</Link>
+          {puedeElegirEstacion && <CambiarEstacion href="/calidad/reclamos?elegir=1" />}
+        </EncabezadoPlanilla>
         <label className="flex flex-col gap-1 text-sm">
           <span className="font-medium">Fecha</span>
           <Input

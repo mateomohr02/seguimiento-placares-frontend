@@ -54,6 +54,8 @@ export interface Modulo {
   partida: Partida | null;
   /** Controlado por Calidad: estado (y color) de la estación que lo controló; null = no controlado. Reemplaza al estado de corte en pantalla. */
   calidad?: { estado: string; color: string | null } | null;
+  /** Armado: estado (y color) de la estación que lo armó; se muestra si no hay `calidad` (diseño.md §24.8). */
+  armado?: { estado: string; color: string | null } | null;
 }
 
 export interface ModuloConContexto extends Modulo {

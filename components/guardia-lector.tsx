@@ -10,7 +10,7 @@ import { toast } from "sonner";
 const PAUSA_MS = 40;
 const MIN_RAFAGA = 3;
 // Donde el lector sí se usa (Escanear de Calidad) o hace falta el teclado tal cual (ingreso con PIN, escaneo de piezas).
-const RUTAS_LIBRES = /^\/(login|escaneo)(\/|$)|^\/calidad\/[^/]+\/escanear\/?$/;
+const RUTAS_LIBRES = /^\/(login|escaneo)(\/|$)|^\/(calidad|armado)\/[^/]+\/escanear\/?$/;
 
 export function GuardiaLector() {
   const pathname = usePathname();

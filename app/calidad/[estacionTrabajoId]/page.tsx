@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { CambiarEstacion, EncabezadoPlanilla } from "@/components/encabezado-planilla";
 import { apiFetch, ApiError } from "@/lib/api/api-client";
 import { requireSesion } from "@/lib/auth/sesion";
 import { PERMISOS, puede, puedeControlarCalidad } from "@/lib/auth/permisos";
@@ -36,11 +37,10 @@ export default async function ParteCalidadPage({
 
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 py-6">
-      <div>
-        <h1 className="text-xl font-semibold">Parte Diario — {parte.estacion.nombre}</h1>
-        <p className="text-sm text-muted-foreground">Registro del día de Calidad: lo controlado, los pedidos terminados, los operarios y las observaciones.</p>
-      </div>
-      <ParteCalidad key={`${estacionTrabajoId}-${fecha}`} inicial={parte} estacionId={estacionTrabajoId} hoy={hoy} puedeElegirEstacion={puedeElegir} />
+      <EncabezadoPlanilla titulo={`Parte Diario — ${parte.estacion.nombre}`} descripcion="Registro del día de Calidad: lo controlado, los pedidos terminados, los operarios y las observaciones.">
+        {puedeElegir && <CambiarEstacion href="/calidad/parte?elegir=1" />}
+      </EncabezadoPlanilla>
+      <ParteCalidad key={`${estacionTrabajoId}-${fecha}`} inicial={parte} estacionId={estacionTrabajoId} hoy={hoy} />
     </main>
   );
 }
