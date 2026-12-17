@@ -16,6 +16,7 @@ export const PERMISOS = {
   TOKENS_GESTIONAR: "tokens.gestionar",
   CALIDAD_CONTROLAR: "calidad.controlar",
   CALIDAD_INDICADORES: "calidad.indicadores",
+  ARMADO_CONTROLAR: "armado.controlar",
 } as const;
 
 export type Permiso = (typeof PERMISOS)[keyof typeof PERMISOS];
@@ -32,6 +33,8 @@ export interface EstacionSesion {
   calidad: boolean;
   /** La estación carga la planilla de Reclamos (Calidad). */
   reclamos: boolean;
+  /** La estación completa el parte de Armado. */
+  armado: boolean;
 }
 
 export interface Sesion {
@@ -75,6 +78,12 @@ export const puedeCargarReclamos = (sesion: Sesion) => sesion.rol === "admin" ||
 
 /** ¿Puede ver el parte y los reclamos? Los operarios de esas planillas, y en solo lectura quien ve indicadores (técnica, gerencia, admin). */
 export const puedeVerCalidad = (sesion: Sesion) => puedeControlarCalidad(sesion) || puedeCargarReclamos(sesion) || puede(sesion, PERMISOS.CALIDAD_INDICADORES);
+
+/** ¿Puede escanear/cargar Armado? Admin en todas; el resto, con el permiso y siendo operario de una estación con «Armado» (diseño.md §24.5). */
+export const puedeControlarArmado = (sesion: Sesion) => sesion.rol === "admin" || (puede(sesion, PERMISOS.ARMADO_CONTROLAR) && sesion.estaciones.some((e) => e.armado));
+
+/** ¿Puede ver los registros de Armado? Quien carga, y en solo lectura quien ve Calidad (técnica, gerencia, admin). */
+export const puedeVerArmado = (sesion: Sesion) => puedeControlarArmado(sesion) || puede(sesion, PERMISOS.PLANILLAS_CONFIGURAR) || puede(sesion, PERMISOS.CALIDAD_INDICADORES);
 
 const ESTACIONES_PLANILLA = ["LIJADO", "ENCOLADO", "PVC"];
 

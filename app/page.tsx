@@ -16,7 +16,6 @@ export default async function OrdenesPage({
 }) {
   const sesion = await requireSesion();
   const puedeGestionar = puede(sesion, PERMISOS.ORDENES_GESTIONAR);
-  const puedeEscanear = puede(sesion, PERMISOS.PIEZAS_MARCAR);
   const params = await searchParams;
   const archivadas = params.archivadas === "1";
   const linea = parseLinea(params.linea?.toUpperCase());
@@ -45,9 +44,6 @@ export default async function OrdenesPage({
               </Link>
             }
           />
-          {puedeEscanear && (
-            <Button variant="outline" nativeButton={false} render={<Link href="/escaneo">Escanear</Link>} />
-          )}
           {puedeGestionar && <AgregarOrdenDialog />}
         </div>
       </div>

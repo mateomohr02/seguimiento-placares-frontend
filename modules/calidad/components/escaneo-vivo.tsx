@@ -2,7 +2,7 @@
 
 import { useCallback, useState } from "react";
 import Link from "next/link";
-import { ScanLineIcon } from "lucide-react";
+import { CambiarEstacion, ENLACE_ENCABEZADO, EncabezadoPlanilla } from "@/components/encabezado-planilla";
 import { enc, llamar, type Resultado } from "../lib/cliente";
 import type { AvanceDTO, ControlDTO, EscaneoDTO } from "../types/calidad.types";
 import { CampoEscaneo } from "./campo-escaneo";
@@ -78,29 +78,13 @@ export function EscaneoVivo({
 
   return (
     <div className="flex h-[calc(100dvh-var(--barra-h))] min-h-0 flex-col gap-2 px-4 py-2">
-      <div className="flex shrink-0 flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h1 className="flex items-center gap-2 text-lg font-semibold">
-          <ScanLineIcon className="size-5" aria-hidden /> Escanear —{" "}
-          {nombreEstacion}
-        </h1>
-        <p className="flex flex-wrap items-center gap-x-4 text-sm">
-          <Link
-            href={rutaParte}
-            className="font-medium underline underline-offset-4"
-          >
-            Ver el Parte Diario
-          </Link>
-          <HistorialCalidad items={historial.items} />
-          {puedeElegirEstacion && (
-            <Link
-              href="/calidad?elegir=1"
-              className="text-muted-foreground underline underline-offset-4"
-            >
-              Cambiar de estación
-            </Link>
-          )}
-        </p>
-      </div>
+      <EncabezadoPlanilla titulo={`Escanear — ${nombreEstacion}`}>
+        <Link href={rutaParte} className={ENLACE_ENCABEZADO}>
+          Ver el Parte Diario
+        </Link>
+        <HistorialCalidad items={historial.items} />
+        {puedeElegirEstacion && <CambiarEstacion href="/calidad?elegir=1" />}
+      </EncabezadoPlanilla>
       {fecha !== hoy && (
         <p
           role="status"

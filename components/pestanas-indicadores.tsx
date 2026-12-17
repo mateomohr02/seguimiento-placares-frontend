@@ -5,6 +5,7 @@ import { PERMISOS, puede, type Sesion } from "@/lib/auth/permisos";
 // Una sola entrada «Indicadores» en la barra; desde acá se pasa a los de cada estación (mantiene las fechas elegidas).
 const PESTANAS = [
   { id: "calidad", href: "/indicadores", label: "Calidad · terminados", permiso: PERMISOS.CALIDAD_INDICADORES },
+  { id: "armado", href: "/indicadores/armado", label: "Armado", permiso: PERMISOS.CALIDAD_INDICADORES },
   { id: "termolaminado", href: "/planillas/indicadores", label: "Termolaminado", permiso: PERMISOS.PLANILLAS_INDICADORES },
 ] as const;
 

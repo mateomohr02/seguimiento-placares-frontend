@@ -21,9 +21,11 @@ import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { createOrdenAction } from "../actions/create-orden.action";
 import { previsualizarOrdenAction } from "../actions/previsualizar-orden.action";
+import { armarResolucionesCajones, type EleccionCajones, type EleccionesCajones } from "../lib/cajones";
 import { armarResoluciones, claveItem, todosLosItems, type Eleccion, type Elecciones } from "../lib/resoluciones";
 import { CreateOrdenSchema } from "../schemas/create-orden.schema";
 import type { OrdenPrevisualizada } from "../types/orden.types";
+import { AvisoCajones } from "./aviso-cajones";
 import { AvisoModulosOcultos } from "./aviso-modulos-ocultos";
 import { ResolverDiferencias } from "./resolver-diferencias";
 
@@ -37,6 +39,7 @@ export function AgregarOrdenDialog() {
   const [preview, setPreview] = useState<OrdenPrevisualizada | null>(null);
   const [elecciones, setElecciones] = useState<Elecciones>({});
   const [pendientes, setPendientes] = useState<Set<string>>(new Set());
+  const [cajones, setCajones] = useState<EleccionesCajones>({});
   const {
     register,
     handleSubmit,
@@ -50,6 +53,7 @@ export function AgregarOrdenDialog() {
     setOpen(false);
     setPreview(null);
     setElecciones({});
+    setCajones({});
     setPendientes(new Set());
     reset();
   }
@@ -61,6 +65,7 @@ export function AgregarOrdenDialog() {
       return;
     }
     setElecciones({});
+    setCajones({});
     setPendientes(new Set());
     setPreview(result.preview);
   }
@@ -74,6 +79,8 @@ export function AgregarOrdenDialog() {
       return next;
     });
   }
+
+  const elegirCajones = (clave: string, eleccion: EleccionCajones) => setCajones((prev) => ({ ...prev, [clave]: eleccion }));
 
   const items = preview ? todosLosItems(preview) : [];
   const hayQueResolver = items.length > 0;
@@ -132,6 +139,7 @@ export function AgregarOrdenDialog() {
             </DialogHeader>
 
             <AvisoModulosOcultos modulos={preview.modulos_ocultos_3d ?? []} />
+            <AvisoCajones preview={preview} elecciones={cajones} onElegir={elegirCajones} />
 
             {hayQueResolver ? (
               <ResolverDiferencias preview={preview} elecciones={elecciones} pendientes={pendientes} onElegir={elegir} />
@@ -175,6 +183,7 @@ export function AgregarOrdenDialog() {
                   const r = await createOrdenAction({
                     codigoOrdenFabricacion: preview.codigoOrdenFabricacion,
                     resoluciones: resoluciones ?? [],
+                    resoluciones_cajones: armarResolucionesCajones(preview, cajones),
                   });
                   if (!r.success) {
                     if (r.pendientes?.length) {

@@ -30,6 +30,12 @@ export interface ModuloDiferencia {
   coincide?: boolean;
   /** Artículo oculto en 3D en TeoWin (opcional: un backend viejo no lo manda). */
   oculto_3d?: boolean;
+  /** Cajones (diseño.md §24.4): del despiece, lo que dice la partida (null = no dice) y si coinciden. Opcionales: un backend viejo no los manda. */
+  cajones_despiece?: number;
+  cajones_partida?: number | null;
+  cajones_coincide?: boolean;
+  /** Descripción completa de la partida (puede aclarar los cajones en la observación). */
+  partida_texto?: string | null;
 }
 
 /** Módulo que la partida dice termolaminado pero TeoWin no manda a cortar (despiece 0). */
@@ -67,6 +73,8 @@ export interface OrdenPrevisualizada {
   numeroOrdenCustom: string;
   descripcion: string;
   hayDiferencias: boolean;
+  /** Algún módulo con cajones distintos entre despiece y partida: es un aviso, no bloquea la carga. */
+  hay_diferencias_cajones?: boolean;
   pedidos: PedidoPrevisualizado[];
   modulos_ocultos_3d?: ModuloOculto3D[];
 }
@@ -76,6 +84,14 @@ export interface ResolucionTermo {
   modulo_id: number;
   origen: TermoOrigen;
   cantidad: number;
+}
+
+/** Cajones elegidos para un módulo con aviso; `cantidad` solo con MANUAL. Sin resolver vale el despiece. */
+export interface ResolucionCajones {
+  pedido: string;
+  modulo_id: number;
+  origen: TermoOrigen;
+  cantidad?: number;
 }
 
 export interface PendienteResolucion {
