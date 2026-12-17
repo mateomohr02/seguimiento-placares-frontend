@@ -608,6 +608,18 @@ Período con atajos (Hoy, Ayer, Esta semana, Semana pasada, Este mes, Mes pasado
 
 En el detalle de un pedido y del módulo, el **Estado** de un módulo controlado pasa a ser el estado de la estación de Calidad que lo controló (p. ej. «Control de Calidad», con su color) en lugar de «Pendiente». La hora y quién no se muestran ahí: quedan en el parte del día y los indicadores.
 
+## Armado — Parte diario por escaneo
+
+Digitaliza el «Parte Diario» de papel de Armado. Pensado para una **tablet** con la cámara como lector QR. Ver `diseño.md` §24.
+
+- **Quién carga:** los operarios de una estación con la planilla «Armado» (se marca en Configurar), y admin en todas. Menú **Armado** con Escanear, Parte Diario y Registros.
+- **Escanear** (`/armado/<estación>/escanear`): cámara QR o código manual `pedido id`. Tipos de registro: **Pedido** (por defecto), **Reproceso** (volver a escanear y elegir piezas defectuosas), **Reclamo** (`HT-` obligatorio y pedido de recorte opcional, con «Quitar pedido») y **Otro** (horas y observación). La tarjeta muestra el resultado, la partida, los cajones y botones a Planos, Documentos, Escena 3D y Piezas (en la misma pestaña). **Historial 24 h** como en Calidad.
+- **Parte Diario** (`/armado/<estación>?fecha=`): se arma solo, con una tabla por pedido (Alacena, Bajo, Columna, Especial, Cajonera, Cajonera placard, Cajones, Otros), las secciones de reprocesos, reclamos y otros, y la tabla **Escaneos (N)** con Cancelar. Operarios y observaciones se guardan solos.
+- **Indicadores:** pestaña «Armado» junto a Calidad y Termolaminado.
+- **Encabezado común de las planillas** (`components/encabezado-planilla.tsx`): lo usan Termolaminado, Calidad y Armado.
+- Al cargar una orden, aviso cuando la partida dice otra cantidad de cajones que el despiece; se puede elegir Despiece, Partida o Manual, y no bloquea (`modules/orden/components/aviso-cajones.tsx`).
+- El botón «Escanear» de la pantalla de inicio se quitó: se entra desde el menú de cada área.
+
 ## Diseño visual
 
 - **Tema claro** (fondo blanco, letra oscura). La paleta sale de la propuesta *"Propuesta Digitalizacion Fabrica Neostone.pdf"*: negro carbón `#1A1A1A` (botones, encabezados), bronce `#9C7A4C` (acento: estado "En producción/En proceso", línea de la mira, animación de carga), beige cálido `#F4F2EF` y tonos cercanos (filas alternadas, hover), grises cálidos para bordes y texto secundario.

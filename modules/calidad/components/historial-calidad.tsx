@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { HistoryIcon } from "lucide-react";
+import { ENLACE_ENCABEZADO } from "@/components/encabezado-planilla";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { formatoHora } from "../lib/formato";
@@ -13,7 +14,7 @@ export function HistorialCalidad({ items }: { items: ControlDTO[] }) {
   const [abierto, setAbierto] = useState(false);
   return (
     <>
-      <button type="button" onClick={() => setAbierto(true)} className="inline-flex min-h-10 items-center gap-1.5 font-medium underline underline-offset-4">
+      <button type="button" onClick={() => setAbierto(true)} className={ENLACE_ENCABEZADO}>
         <HistoryIcon className="size-4" aria-hidden /> Historial 24 h ({items.length})
       </button>
       <Dialog open={abierto} onOpenChange={setAbierto}>

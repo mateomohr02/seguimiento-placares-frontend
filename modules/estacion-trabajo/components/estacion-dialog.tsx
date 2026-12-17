@@ -21,13 +21,14 @@ interface Valores extends EstacionTrabajoInput {
   usuarios_ids: string[];
 }
 
-const vacio = (): Valores => ({ nombre: "", planillas: [], estado_id: null, calidad: false, reclamos: false, plantilla_planificacion: null, usuarios_ids: [] });
+const vacio = (): Valores => ({ nombre: "", planillas: [], estado_id: null, calidad: false, reclamos: false, armado: false, plantilla_planificacion: null, usuarios_ids: [] });
 const desdeEstacion = (e: EstacionTrabajo): Valores => ({
   nombre: e.nombre,
   planillas: e.planillas,
   estado_id: e.estado_id,
   calidad: e.calidad,
   reclamos: e.reclamos,
+  armado: e.armado,
   plantilla_planificacion: e.plantilla_planificacion,
   usuarios_ids: e.usuarios.map((u) => u.id),
 });
@@ -87,7 +88,7 @@ export function EstacionDialog({
     startTransition(async () => {
       let r;
       if (!estacion) {
-        r = await crearEstacionAction({ nombre, planillas, estado_id: v.estado_id, calidad: v.calidad, reclamos: v.reclamos, plantilla_planificacion: v.plantilla_planificacion }, usuarios ? v.usuarios_ids : []);
+        r = await crearEstacionAction({ nombre, planillas, estado_id: v.estado_id, calidad: v.calidad, reclamos: v.reclamos, armado: v.armado, plantilla_planificacion: v.plantilla_planificacion }, usuarios ? v.usuarios_ids : []);
       } else {
         const c: EstacionTrabajoCambios = {};
         if (nombre !== estacion.nombre) c.nombre = nombre;
@@ -95,6 +96,7 @@ export function EstacionDialog({
         if (v.estado_id !== estacion.estado_id) c.estado_id = v.estado_id;
         if (v.calidad !== estacion.calidad) c.calidad = v.calidad;
         if (v.reclamos !== estacion.reclamos) c.reclamos = v.reclamos;
+        if (v.armado !== estacion.armado) c.armado = v.armado;
         if (v.plantilla_planificacion !== estacion.plantilla_planificacion) c.plantilla_planificacion = v.plantilla_planificacion;
         if (usuarios && !mismo(v.usuarios_ids, estacion.usuarios.map((u) => u.id))) c.usuarios_ids = v.usuarios_ids;
         if (Object.keys(c).length === 0) {
@@ -196,6 +198,20 @@ export function EstacionDialog({
             <span className="flex flex-col">
               <span className="font-medium">Reclamos</span>
               <span className="text-xs text-muted-foreground">Sus operarios cargan los reclamos (HT-…) de Calidad.</span>
+            </span>
+          </label>
+
+          <label className="flex min-h-11 items-center gap-2.5 rounded-lg border px-3 py-1.5 text-sm">
+            <input
+              type="checkbox"
+              className="size-5 accent-primary"
+              checked={v.armado}
+              onChange={(e) => setV((p) => ({ ...p, armado: e.target.checked }))}
+              disabled={pendiente}
+            />
+            <span className="flex flex-col">
+              <span className="font-medium">Armado</span>
+              <span className="text-xs text-muted-foreground">Sus operarios completan el parte diario de Armado escaneando las etiquetas.</span>
             </span>
           </label>
 

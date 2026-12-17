@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getSesion } from "@/lib/auth/sesion";
-import { PERMISOS, estacionesVisibles, puede, puedeCompletarPlanilla, puedeCargarReclamos, puedeControlarCalidad, type Sesion } from "@/lib/auth/permisos";
+import { PERMISOS, estacionesVisibles, puede, puedeCompletarPlanilla, puedeCargarReclamos, puedeControlarArmado, puedeControlarCalidad, puedeVerArmado, type Sesion } from "@/lib/auth/permisos";
 import { LogoNeostone } from "@/components/logo-neostone";
 import { UsuarioMenu } from "@/components/usuario-menu";
 import { NavLinks, type NavGrupo } from "@/components/nav-links";
@@ -41,10 +41,19 @@ function gruposDe(sesion: Sesion): NavGrupo[] {
   if (puedeControlarCalidad(sesion) || puede(sesion, PERMISOS.CALIDAD_INDICADORES)) calidad.push({ href: "/calidad/registros", label: "Registros", seccion: "Consulta" });
   if (calidad.length > 0) grupos.push({ titulo: "Calidad", links: calidad });
 
+  // Armado: escanear y parte del día (operarios de una estación con «Armado»); los registros también los ve quien ve Calidad.
+  const armado: NavGrupo["links"] = [];
+  if (puedeControlarArmado(sesion)) {
+    armado.push({ href: "/armado", label: "Escanear", patron: "^/armado(/[^/]+/escanear)?/?$", seccion: "Planillas" });
+    armado.push({ href: "/armado/parte", label: "Parte Diario", patron: "^/armado/parte/?$|^/armado/(?!registros|parte)[^/]+/?$", seccion: "Planillas" });
+  }
+  if (puedeVerArmado(sesion)) armado.push({ href: "/armado/registros", label: "Registros", seccion: "Consulta" });
+  if (armado.length > 0) grupos.push({ titulo: "Armado", links: armado });
+
   // Indicadores: una sola entrada (Calidad por defecto); las demás estaciones, en pestañas dentro de la vista.
   const verCalidad = puede(sesion, PERMISOS.CALIDAD_INDICADORES);
   if (verCalidad || puede(sesion, PERMISOS.PLANILLAS_INDICADORES)) {
-    grupos.push({ titulo: null, links: [{ href: verCalidad ? "/indicadores" : "/planillas/indicadores", label: "Indicadores", patron: "^/(planillas/)?indicadores/?$" }] });
+    grupos.push({ titulo: null, links: [{ href: verCalidad ? "/indicadores" : "/planillas/indicadores", label: "Indicadores", patron: "^/(planillas/)?indicadores(/armado)?/?$" }] });
   }
 
   // Tuerca: configuración de fábrica (planillas) y alta/baja de personas, PIN, rol y estaciones (técnica / admin).

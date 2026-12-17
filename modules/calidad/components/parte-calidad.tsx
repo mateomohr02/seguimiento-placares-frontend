@@ -32,7 +32,7 @@ function Seccion({ titulo, ayuda, children }: { titulo: string; ayuda?: string; 
   );
 }
 
-export function ParteCalidad({ inicial, estacionId, hoy, puedeElegirEstacion }: { inicial: ParteDTO; estacionId: string; hoy: string; puedeElegirEstacion: boolean }) {
+export function ParteCalidad({ inicial, estacionId, hoy }: { inicial: ParteDTO; estacionId: string; hoy: string }) {
   const router = useRouter();
   const fecha = inicial.fecha;
   const [parte, setParte] = useState(inicial);
@@ -158,11 +158,6 @@ export function ParteCalidad({ inicial, estacionId, hoy, puedeElegirEstacion }: 
         <div className="flex flex-col items-end text-right text-xs text-muted-foreground" aria-live="polite">
           <span className="text-sm font-medium text-foreground">{parte.estacion.nombre}</span>
           {guardando ? "Guardando…" : sucio ? "Cambios sin guardar…" : parte.id ? "Todo guardado" : "Sin cambios"}
-          {puedeElegirEstacion && (
-            <button type="button" onClick={() => router.push("/calidad/parte?elegir=1")} className="underline underline-offset-4">
-              Cambiar de estación
-            </button>
-          )}
         </div>
       </div>
 
