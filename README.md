@@ -580,7 +580,7 @@ Reemplaza el «Parte Diario de Producción» de papel. Pensado para la PC de Cal
 
 ### Planillas y quién carga
 - Técnica marca en Configurar la estación con las planillas **«Fin de línea (Calidad)»** y/o **«Reclamos»** y le asigna los operarios (igual que Termolaminado).
-- **Solo los operarios de esa estación cargan, y admin en todas.** Técnica y gerencia ven el parte, los reclamos y los indicadores en solo lectura.
+- **Solo los operarios de esa estación cargan, y admin en todas.** Técnica y gerencia ven el parte, los reclamos y los indicadores en solo lectura; a gerencia el Parte Diario no le aparece en la barra (lo mismo está en Indicadores y Registros), aunque escribiendo la dirección lo abre igual en solo lectura (`diseño.md` §25).
 
 ### Escanear (`Escanear` en la barra, `/calidad/<estación>/escanear`)
 - Para ver el trabajo del momento. El campo de escaneo está siempre listo: **etiqueta del módulo** (QR), etiqueta de una pieza o, si no se lee, **pedido + ID del módulo** (ej. `TR-01358_001 10`). El módulo queda **controlado** con fecha y hora (se guardan; se ven en el Parte Diario y los indicadores).
