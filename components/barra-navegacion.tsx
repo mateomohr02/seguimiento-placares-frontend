@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getSesion } from "@/lib/auth/sesion";
-import { PERMISOS, estacionesVisibles, puede, puedeCompletarPlanilla, puedeCargarReclamos, puedeControlarArmado, puedeControlarCalidad, puedeVerArmado, type Sesion } from "@/lib/auth/permisos";
+import { PERMISOS, estacionesVisibles, puede, puedeCompletarPlanilla, puedeCargarReclamos, puedeControlarArmado, puedeControlarCalidad, puedeVerArmado, puedeVerCalidad, type Sesion } from "@/lib/auth/permisos";
 import { LogoNeostone } from "@/components/logo-neostone";
 import { UsuarioMenu } from "@/components/usuario-menu";
 import { NavLinks, type NavGrupo } from "@/components/nav-links";
@@ -8,7 +8,30 @@ import { NavLinks, type NavGrupo } from "@/components/nav-links";
 // Barra superior de toda la app (con sesión): por área (Termolaminado, Calidad) sus planillas y su consulta, más la
 // planificación y a los registros desde cualquier pantalla (órdenes, documentación de un pedido,
 // visores…), junto al usuario. Alto fijo (--barra-h) para que las pantallas completas lo descuenten.
+// Gerencia (solo lectura): Indicadores primero, «Estaciones de trabajo» por área con sus registros, planificación y órdenes.
+function gruposGerencia(sesion: Sesion): NavGrupo[] {
+  const grupos: NavGrupo[] = [
+    { titulo: null, links: [{ href: "/indicadores", label: "Indicadores", patron: "^/(planillas/)?indicadores(/armado)?/?$" }] },
+  ];
+
+  const estaciones: NavGrupo["links"] = [];
+  if (puede(sesion, PERMISOS.PLANILLAS_VER) && estacionesVisibles(sesion).length > 0) estaciones.push({ href: "/planillas/registros", label: "Registros", seccion: "Termolaminado" });
+  if (puedeVerCalidad(sesion)) {
+    estaciones.push({ href: "/calidad/registros", label: "Registros", seccion: "Calidad" });
+    estaciones.push({ href: "/calidad/reclamos", label: "Reclamos", seccion: "Calidad" });
+  }
+  if (puedeVerArmado(sesion)) estaciones.push({ href: "/armado/registros", label: "Registros", seccion: "Armado" });
+  if (estaciones.length > 0) grupos.push({ titulo: "Estaciones de trabajo", links: estaciones });
+
+  if (puede(sesion, PERMISOS.DOCUMENTACION_VER) && puede(sesion, PERMISOS.PLANILLAS_VER)) {
+    grupos.push({ titulo: null, links: [{ href: "/planificacion", label: "Planificación" }] });
+  }
+  grupos.push({ titulo: null, links: [{ href: "/", label: "Órdenes", exacto: true }] });
+  return grupos;
+}
+
 function gruposDe(sesion: Sesion): NavGrupo[] {
+  if (sesion.rol === "gerencia") return gruposGerencia(sesion);
   const grupos: NavGrupo[] = [{ titulo: null, links: [{ href: "/", label: "Órdenes", exacto: true }] }];
 
   // Planificación: entrada propia (no es solo de Termolaminado; cada uno ve la de sus estaciones, p. ej. la de Calidad).
@@ -77,7 +100,7 @@ export async function BarraNavegacion() {
   return (
     // Mobile first: una fila con logo, usuario y botón «Menú» que despliega las secciones; desde lg, los enlaces en la fila.
     <header className="sticky top-0 z-40 flex h-(--barra-h) items-center gap-2 sm:gap-3 border-b bg-background/95 px-3 backdrop-blur supports-backdrop-filter:bg-background/80">
-      <Link href="/" aria-label="Ir al inicio" className="shrink-0">
+      <Link href={sesion.rol === "gerencia" ? "/indicadores" : "/"} aria-label="Ir al inicio" className="shrink-0">
         <LogoNeostone className="w-24 xl:w-32" />
       </Link>
       <NavLinks grupos={gruposDe(sesion)} />
