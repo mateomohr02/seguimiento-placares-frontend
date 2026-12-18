@@ -11,7 +11,7 @@ export default async function LoginPage() {
   // backend caído se ve el login normal. El redirect va fuera del catch porque
   // lanza una excepción interna que no hay que tragarse.
   const sesion = await getSesion().catch(() => null);
-  if (sesion) redirect("/");
+  if (sesion) redirect(sesion.rol === "gerencia" ? "/indicadores" : "/");
 
   return (
     <main className="flex min-h-dvh items-center justify-center px-4 py-10 apaisado:py-4">
