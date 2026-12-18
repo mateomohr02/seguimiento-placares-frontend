@@ -29,7 +29,8 @@ export function LoginForm() {
       startTransition(async () => {
         const r = await loginAction(valor);
         if (r.success) {
-          router.replace("/");
+          // /login ya con sesión redirige según el rol (gerencia → /indicadores, el resto → /); la acción no devuelve el rol.
+          router.replace("/login");
           router.refresh();
         } else {
           setError(r.message);

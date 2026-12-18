@@ -64,7 +64,8 @@ function Variacion({ cmp, sentido }: { cmp: Comparacion; sentido?: Sentido }) {
         <span className={cn("inline-flex items-center gap-1 font-medium tabular-nums", buena === true && "text-green-700 dark:text-green-400", buena === false && "text-red-700 dark:text-red-400", buena === null && "text-muted-foreground")}>
           <Icono className="size-3.5" aria-hidden />
           {texto}
-          {buena === null ? "" : buena ? " · mejor" : " · peor"}
+          {/* Solo el color dice si mejoró (pedido del usuario: «peor» asusta); el texto queda para lectores de pantalla. */}
+          {buena !== null && <span className="sr-only">{buena ? " (mejor)" : " (peor)"}</span>}
         </span>
       )}
     </div>
